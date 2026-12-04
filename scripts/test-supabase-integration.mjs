@@ -83,6 +83,17 @@ try {
     for (const client of [other.client, anonymous]) assert.deepEqual((await client.from('forms').select('*').eq('id', form.id)).data, [])
   })
   const p_row = { form_id: form.id, answers: { [questionIds[0]]: 'Synthetic' }, metadata: {}, respondent_email: null }
+  await check('concurrent analytics increments preserve counts and unrelated settings', async () => {
+    const payload = { p_form_id: form.id, p_question_id: questionIds[0], p_event: 'question_viewed' }
+    const attempts = await Promise.all(Array.from({ length: 20 }, () => admin.rpc('formsetu_record_event', payload)))
+    assert.ok(attempts.every(result => result.data === true && !result.error))
+    const settings = (await admin.from('forms').select('settings').eq('id', form.id).single()).data.settings
+    assert.equal(settings.analytics.questions[questionIds[0]].views, 20)
+    assert.equal(settings.response_limit, 2)
+    assert.equal((await admin.rpc('formsetu_record_event', { ...payload, p_question_id: randomUUID() })).data, false)
+    assert.ok((await anonymous.rpc('formsetu_record_event', payload)).error)
+    assert.ok((await admin.rpc('formsetu_record_event', { ...payload, p_event: '__proto__' })).error)
+  })
   await check('public quota is serialized across concurrent transactions', async () => {
     const attempts = await Promise.all(Array.from({ length: 6 }, () => admin.rpc('formsetu_insert_response', { p_row, p_key: randomUUID() })))
     assert.equal(attempts.filter(result => !result.error).length, 2)
