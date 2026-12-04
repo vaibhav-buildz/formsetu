@@ -148,7 +148,7 @@ export async function PATCH(
     }
 
     // Only allow specific fields to be updated
-    const allowedUpdates: any = {}
+    const allowedUpdates: Record<string, unknown> = {}
     if (updates.title !== undefined) allowedUpdates.title = updates.title
     if (updates.description !== undefined) allowedUpdates.description = updates.description
     if (updates.required !== undefined) allowedUpdates.required = updates.required

@@ -1,3 +1,4 @@
+import type { ResponseMetadata } from "@/types/forms"
 import { createServerClient } from "@supabase/ssr"
 import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
 import { cookies } from "next/headers"
@@ -166,12 +167,12 @@ export async function POST(
     if (form.settings?.aiPersonaPrompt && typeof form.settings.aiPersonaPrompt === "string" && form.settings.aiPersonaPrompt.trim()) {
       try {
         personaReport = await generatePersonaReportWithAI(form.settings.aiPersonaPrompt, answers, form.title || "Form")
-      } catch (pErr) {
+      } catch {
         console.warn("Request operation failed")
       }
     }
 
-    const metadata: Record<string, any> = {
+    const metadata: ResponseMetadata = {
       spamScore: spamCheck.score,
       isFlaggedSpam: spamCheck.isFlagged,
       spamReason: spamCheck.reason,
@@ -179,7 +180,7 @@ export async function POST(
       submittedAt: new Date().toISOString(),
     }
 
-    const insertRow: Record<string, any> = {
+    const insertRow: Record<string, unknown> = {
       form_id: form.id,
       answers,
       metadata,
@@ -212,7 +213,7 @@ export async function POST(
           .eq("form_id", form.id)
 
         const fileUploadQuestions = (questions || []).filter(
-          (q: any) => q.type === "file_upload"
+          (q: { id: string; type: string }) => q.type === "file_upload"
         )
 
         for (const q of fileUploadQuestions) {
@@ -233,7 +234,7 @@ export async function POST(
               if (matchingFile?.metadata?.size) {
                 fileSize = matchingFile.metadata.size
               }
-            } catch (err) {
+            } catch {
               console.error("Request operation failed")
             }
 
@@ -254,7 +255,7 @@ export async function POST(
             }
           }
         }
-      } catch (err) {
+      } catch {
         console.error("Request operation failed")
       }
     }
@@ -281,7 +282,7 @@ export async function POST(
           } else if (userError) {
             console.error("Request operation failed")
           }
-        } catch (adminErr) {
+        } catch {
           console.error("Request operation failed")
         }
 
@@ -296,7 +297,7 @@ export async function POST(
             if (profile?.contact_email) {
               ownerEmail = profile.contact_email
             }
-          } catch (profErr) {
+          } catch {
             console.error("Request operation failed")
           }
         }
@@ -342,7 +343,7 @@ export async function POST(
             responseUrl,
           })
 
-          const emailResult = await resend.emails.send({
+          await resend.emails.send({
             from: "FormSetu <onboarding@resend.dev>",
             to: [ownerEmail],
             subject: `New response to "${form.title || "Untitled Form"}"`,
@@ -353,7 +354,7 @@ export async function POST(
           console.warn("Request operation failed")
         }
       }
-    } catch (emailErr) {
+    } catch {
       console.error("Request operation failed")
     }
 
@@ -397,14 +398,14 @@ export async function POST(
           answersSummary: allAnswersSummary,
         })
 
-        const respEmailResult = await resend.emails.send({
+        await resend.emails.send({
           from: "FormSetu <onboarding@resend.dev>",
           to: [targetRespondentEmail],
           subject: `Your response to "${form.title || "Untitled Form"}" has been recorded`,
           html: respondentHtml,
         })
 
-      } catch (respEmailErr) {
+      } catch {
         console.error("Request operation failed")
       }
     }
@@ -445,7 +446,7 @@ export async function POST(
               .eq("id", response.id)
           }
         }
-      } catch (certErr) {
+      } catch {
         console.error("Request operation failed")
       }
     }
@@ -469,34 +470,12 @@ export async function POST(
             metadata,
           }),
         }).catch((wErr) => console.warn("Webhook dispatch error:", wErr))
-      } catch (wErr) {
+      } catch {
         console.warn("Request operation failed")
       }
     }
 
     // 18. Slot booking lock
-    try {
-      const bookedSlots = form.settings?.bookedSlots || []
-      let slotModified = false
-      for (const [qId, val] of Object.entries(answers)) {
-        if (val && typeof val === "object" && (val as any).slot && (val as any).date) {
-          bookedSlots.push({
-            questionId: qId,
-            date: (val as any).date,
-            slot: (val as any).slot,
-            responseId: response?.id,
-            bookedAt: Date.now(),
-          })
-          slotModified = true
-        }
-      }
-      if (slotModified) {
-        const updatedSettings = { ...form.settings, bookedSlots }
-        await adminSupabase.from("forms").update({ settings: updatedSettings }).eq("id", form.id)
-      }
-    } catch (slotErr) {
-      console.error("Request operation failed")
-    }
 
     // 20. Approval Workflow Initiation
     if (form.settings?.approvalWorkflow?.enabled && response?.id) {
@@ -543,7 +522,7 @@ export async function POST(
             `,
           })
         }
-      } catch (apprErr) {
+      } catch {
         console.error("Request operation failed")
       }
     }

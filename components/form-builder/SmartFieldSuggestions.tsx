@@ -19,12 +19,10 @@ export function SmartFieldSuggestions({
   const [loading, setLoading] = useState(false)
   const debounceRef = useRef<NodeJS.Timeout | null>(null)
 
-  const titles = currentQuestions.map((q) => q.title).filter(Boolean)
-  const lastTitle = titles[titles.length - 1] || ""
+  const titles = React.useMemo(() => currentQuestions.map(q => q.title).filter(Boolean), [currentQuestions])
 
   useEffect(() => {
     if (titles.length === 0) {
-      setSuggestions([])
       return
     }
 
@@ -59,9 +57,9 @@ export function SmartFieldSuggestions({
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current)
     }
-  }, [formTitle, titles.length, lastTitle])
+  }, [formTitle, titles])
 
-  if (!suggestions || (suggestions.length === 0 && !loading)) {
+  if (titles.length === 0 || !suggestions || (suggestions.length === 0 && !loading)) {
     return null
   }
 

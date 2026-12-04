@@ -46,7 +46,7 @@ export async function POST(
     }
 
     return NextResponse.json({ ok: true })
-  } catch (err) {
+  } catch {
     console.error("Request operation failed")
     return NextResponse.json({ ok: false }, { status: 500 })
   }

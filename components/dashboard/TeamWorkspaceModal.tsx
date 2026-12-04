@@ -76,7 +76,9 @@ export function TeamWorkspaceModal() {
   // New folder state
   const [newFolderName, setNewFolderName] = React.useState("")
 
-  React.useEffect(() => {
+  const handleOpenChange = (nextOpen: boolean) => {
+    setOpen(nextOpen)
+    if (!nextOpen) return
     try {
       const savedMembers = localStorage.getItem("formsetu_workspace_members")
       if (savedMembers) setMembers(JSON.parse(savedMembers))
@@ -84,7 +86,7 @@ export function TeamWorkspaceModal() {
       const savedFolders = localStorage.getItem("formsetu_workspace_folders")
       if (savedFolders) setFolders(JSON.parse(savedFolders))
     } catch {}
-  }, [])
+  }
 
   const saveMembers = (updated: Member[]) => {
     setMembers(updated)
@@ -169,7 +171,7 @@ export function TeamWorkspaceModal() {
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button variant="outline" className="gap-2 text-sm">
           <Users className="w-4 h-4 text-primary" />

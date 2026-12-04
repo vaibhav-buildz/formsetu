@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ formId: form.id, slug: form.slug })
   } catch  {
-    
+
     return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }

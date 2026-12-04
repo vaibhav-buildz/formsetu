@@ -1,8 +1,9 @@
 "use client"
 
+import Image from "next/image"
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { useForm } from "react-hook-form"
+import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { User, Upload, Bell, Lock, AlertTriangle, ShieldAlert, Loader2 } from "lucide-react"
 
@@ -108,7 +109,7 @@ export default function ProfilePage() {
     },
   })
 
-  const orgLogoUrl = orgForm.watch("logo_url")
+  const orgLogoUrl = useWatch({ control: orgForm.control, name: "logo_url" })
 
   // Load user session & profile data
   React.useEffect(() => {
@@ -143,7 +144,7 @@ export default function ProfilePage() {
           orgForm.reset({
             logo_url: orgData.logo_url || "",
             org_name: orgData.org_name || "",
-            org_type: (orgData.org_type as any) || "Company",
+            org_type: orgProfileSchema.shape.org_type.safeParse(orgData.org_type).data || "Company",
             tagline: orgData.tagline || "",
             primary_color: orgData.primary_color || "#C4622D",
             accent_color: orgData.accent_color || "#1F6F6B",
@@ -505,7 +506,7 @@ export default function ProfilePage() {
               <div className="flex items-center gap-5">
                 <div className="relative h-20 w-20 overflow-hidden rounded-full border-2 border-border bg-muted flex items-center justify-center shrink-0">
                   {avatarUrl ? (
-                    <img
+                    <Image unoptimized width={128} height={128}
                       src={avatarUrl}
                       alt="Avatar"
                       className="h-full w-full object-cover"
@@ -624,7 +625,7 @@ export default function ProfilePage() {
                   {orgLogoUrl ? (
                     <div className="flex items-center gap-4">
                       <div className="relative h-20 w-20 overflow-hidden rounded-md border border-border bg-background p-1">
-                        <img
+                        <Image unoptimized width={128} height={128}
                           src={orgLogoUrl}
                           alt="Organisation Logo"
                           className="h-full w-full object-contain"

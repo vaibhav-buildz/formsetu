@@ -1,5 +1,7 @@
 "use client"
 
+import type { ResponseMetadata } from "@/types/forms"
+import type { ResponseSummaryResult } from "@/lib/ai"
 import * as React from "react"
 import Link from "next/link"
 import { Card } from "@/components/ui/card"
@@ -40,12 +42,12 @@ interface Question {
 
 interface FormResponse {
   id: string
-  answers: Record<string, any>
+  answers: Record<string, unknown>
   respondent_email?: string | null
   verification_method?: "login" | "otp" | string | null
   submitted_at?: string
   created_at?: string
-  metadata?: Record<string, any>
+  metadata?: ResponseMetadata
 }
 
 interface ResponsesViewProps {
@@ -144,11 +146,11 @@ function FileDownloadLink({ path }: { path: string }) {
 
 export function ResponsesView({ form, questions, responses }: ResponsesViewProps) {
   const [spamFilter, setSpamFilter] = React.useState<"all" | "flagged">("all")
-  const [aiSummary, setAiSummary] = React.useState<any | null>(null)
+  const [aiSummary, setAiSummary] = React.useState<ResponseSummaryResult | null>(null)
   const [summarizing, setSummarizing] = React.useState(false)
   const [summaryError, setSummaryError] = React.useState<string | null>(null)
 
-  const [heatmap, setHeatmap] = React.useState<any[]>([])
+  const [heatmap, setHeatmap] = React.useState<{ questionId: string; completionRate: number; type: string; title: string; views: number; answers: number; drops: number }[]>([])
   const [heatmapLoading, setHeatmapLoading] = React.useState(false)
 
   const printableQuestions = React.useMemo(
@@ -688,7 +690,7 @@ export function ResponsesView({ form, questions, responses }: ResponsesViewProps
                         totalAnswersCount++
                       })
                     } else if (val) {
-                      counts[val] = (counts[val] || 0) + 1
+                      counts[String(val)] = (counts[String(val)] || 0) + 1
                       totalAnswersCount++
                     }
                   })
@@ -750,7 +752,7 @@ export function ResponsesView({ form, questions, responses }: ResponsesViewProps
                 if (q.type === "file_upload") {
                   const fileResponses = responses
                     .map((r) => r.answers?.[q.id])
-                    .filter((v) => typeof v === "string" && v.trim() !== "")
+                    .filter((v): v is string => typeof v === "string" && v.trim() !== "")
 
                   return (
                     <Card

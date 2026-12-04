@@ -92,7 +92,7 @@ export async function GET(req: NextRequest) {
       forms: formattedForms,
     })
   } catch  {
-    
+
     console.error("Request operation failed")
     return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
@@ -151,7 +151,7 @@ export async function POST(req: NextRequest) {
       },
     })
   } catch  {
-    
+
     console.error("Request operation failed")
     return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }

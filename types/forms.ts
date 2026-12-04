@@ -3,6 +3,16 @@ import type { FormTheme } from "@/components/form-builder/ThemeStudioModal"
 export type AnswerValue = string | string[] | number | boolean | null | { date: string; slot: string }
 export type Answers = Record<string, AnswerValue | undefined>
 export interface SubmissionResult { responseId?: string; personaReport?: string | null; certificateUrl?: string | null }
+export interface ResponseMetadata {
+  spamScore?: number
+  isFlaggedSpam?: boolean
+  spamReason?: string
+  personaReport?: string
+  submittedAt?: string
+  certificate_url?: string
+  certificateUrl?: string
+  approvals?: { status: string; currentStage: number; history: unknown[] }
+}
 
 export interface QuestionSettings {
   placeholder?: string

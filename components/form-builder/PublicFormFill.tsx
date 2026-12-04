@@ -3,7 +3,7 @@ import type { FormSettings, QuestionSettings, Answers, SubmissionResult } from "
 
 
 import * as React from "react"
-import { useForm, Controller, type ControllerRenderProps, type FieldErrors } from "react-hook-form"
+import { useForm, Controller, type ControllerRenderProps, type FieldErrors, useWatch } from "react-hook-form"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PasswordInput } from "@/components/ui/password-input"
@@ -40,6 +40,14 @@ function formatBytes(bytes: number, decimals = 1) {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + " " + sizes[i]
 }
 
+function subscribeOnline(notify: () => void) {
+  window.addEventListener("online", notify)
+  window.addEventListener("offline", notify)
+  return () => { window.removeEventListener("online", notify); window.removeEventListener("offline", notify) }
+}
+const readOnline = () => navigator.onLine
+const serverOnline = () => true
+
 interface FileUploadFieldProps {
   formId: string
   question: Question
@@ -53,7 +61,7 @@ function FileUploadField({ formId, question, field }: FileUploadFieldProps) {
   const [fileDetails, setFileDetails] = React.useState<{ name: string; size: number } | null>(null)
   const fileInputRef = React.useRef<HTMLInputElement>(null)
 
-  const allowedTypes: string[] = question.settings?.allowedTypes || ["image/*", "application/pdf", ".doc/.docx"]
+  const allowedTypes = React.useMemo(() => question.settings?.allowedTypes || ["image/*", "application/pdf", ".doc/.docx"], [question.settings?.allowedTypes])
   const maxSizeMB: number = question.settings?.maxSizeMB ?? 5
 
   const acceptString = React.useMemo(() => {
@@ -279,7 +287,7 @@ interface PublicFormFillProps {
  *    - If there are ONLY 'hide' rules and none matched, the question is VISIBLE (returns true).
  *    - If there are 'show' rules and none matched, the question is HIDDEN (returns false).
  */
-export function evaluateRules(question: Question, answers: Answers): boolean {
+export function evaluateRules(question: Question, answers: Record<string, unknown>): boolean {
   if (!question.rules || question.rules.length === 0) {
     return true
   }
@@ -370,7 +378,7 @@ export function parseSections(questions: Question[]): FormSection[] {
   return sections
 }
 
-export function validateQuestion(question: Question, answers: Answers): string | null {
+export function validateQuestion(question: Question, answers: Record<string, unknown>): string | null {
   if (question.type === "section_break" || !evaluateRules(question, answers)) {
     return null
   }
@@ -516,21 +524,15 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
   // Submissions result & offline state
   const [submissionResult, setSubmissionResult] = React.useState<SubmissionResult | null>(null)
   const [wasOfflineSubmission, setWasOfflineSubmission] = React.useState(false)
-  const [conversationalMode, setConversationalMode] = React.useState(
-    Boolean(form.settings?.conversational_mode)
-  )
+  const conversationalMode = Boolean(form.settings?.conversational_mode)
   const [conversationalIndex, setConversationalIndex] = React.useState(0)
-  const [isOnline, setIsOnline] = React.useState(true)
+  const isOnline = React.useSyncExternalStore(subscribeOnline, readOnline, serverOnline)
 
   const { language, setLanguage } = useLanguage()
 
   // Offline queue auto-sync listener
   React.useEffect(() => {
-    if (typeof navigator !== "undefined") {
-      setIsOnline(navigator.onLine)
-    }
     const handleOnline = async () => {
-      setIsOnline(true)
       try {
         const queueRaw = localStorage.getItem("formsetu_offline_queue")
         if (!queueRaw) return
@@ -560,13 +562,10 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
       }
     }
 
-    const handleOffline = () => setIsOnline(false)
-
     window.addEventListener("online", handleOnline)
-    window.addEventListener("offline", handleOffline)
+    if (navigator.onLine) void handleOnline()
     return () => {
       window.removeEventListener("online", handleOnline)
-      window.removeEventListener("offline", handleOffline)
     }
   }, [])
 
@@ -691,7 +690,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
     control,
     handleSubmit,
     setValue,
-    watch,
+    getValues,
     reset,
     setError,
     clearErrors,
@@ -706,7 +705,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
     }, {} as Answers),
   })
 
-  const answers = watch()
+  const answers = useWatch({ control })
 
   const activeQuestions = React.useMemo(() => {
     return questions.filter((q) => q.type !== "section_break" && evaluateRules(q, answers))
@@ -731,7 +730,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
       e.stopPropagation()
     }
 
-    const currentAnswers = watch()
+    const currentAnswers = getValues()
     let hasSectionError = false
 
     if (safeSectionIndex === 0 && form.settings?.collect_email) {

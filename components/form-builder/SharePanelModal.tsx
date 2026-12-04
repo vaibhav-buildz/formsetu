@@ -29,7 +29,6 @@ interface SharePanelModalProps {
 export function SharePanelModal({
   open,
   onOpenChange,
-  formTitle,
   formSlug,
   formId,
 }: SharePanelModalProps) {

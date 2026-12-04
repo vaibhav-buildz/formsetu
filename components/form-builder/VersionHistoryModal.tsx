@@ -38,15 +38,8 @@ export function VersionHistoryModal({
   currentQuestions = [],
   onRollback,
 }: VersionHistoryModalProps) {
-  const [selectedVersion, setSelectedVersion] = useState<FormVersion | null>(
-    versions[versions.length - 1] || null
-  )
-
-  React.useEffect(() => {
-    if (versions.length > 0 && !selectedVersion) {
-      setSelectedVersion(versions[versions.length - 1])
-    }
-  }, [versions])
+  const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null)
+  const selectedVersion = versions.find(version => version.id === selectedVersionId) || versions[versions.length - 1] || null
 
   // Compute diff between currentQuestions and selectedVersion.questions
   const computeDiff = (v: FormVersion | null) => {
@@ -111,7 +104,7 @@ export function VersionHistoryModal({
                     <button
                       key={v.id}
                       type="button"
-                      onClick={() => setSelectedVersion(v)}
+                      onClick={() => setSelectedVersionId(v.id)}
                       className={`w-full text-left p-3 rounded-xl border transition ${
                         isSelected
                           ? "border-primary bg-primary/10 text-foreground font-semibold"

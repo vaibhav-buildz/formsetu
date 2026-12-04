@@ -31,23 +31,6 @@ export default function RespondentPortalPage() {
     report: string
   } | null>(null)
 
-  // Auto-fill logged in user email if available
-  React.useEffect(() => {
-    async function checkUser() {
-      try {
-        const supabase = createClient()
-        const {
-          data: { user },
-        } = await supabase.auth.getUser()
-        if (user?.email) {
-          setEmail(user.email)
-          fetchSubmissions(user.email)
-        }
-      } catch {}
-    }
-    checkUser()
-  }, [])
-
   const fetchSubmissions = async (lookupEmail: string) => {
     if (!lookupEmail.trim()) {
       setErrorMessage("Please enter an email address.")
@@ -72,6 +55,23 @@ export default function RespondentPortalPage() {
       setIsLoading(false)
     }
   }
+
+  // Auto-fill logged in user email if available
+  React.useEffect(() => {
+    async function checkUser() {
+      try {
+        const supabase = createClient()
+        const {
+          data: { user },
+        } = await supabase.auth.getUser()
+        if (user?.email) {
+          setEmail(user.email)
+          fetchSubmissions(user.email)
+        }
+      } catch {}
+    }
+    checkUser()
+  }, [])
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault()
@@ -203,7 +203,7 @@ export default function RespondentPortalPage() {
                 <FileText className="w-10 h-10 text-muted-foreground/40 mx-auto" />
                 <h4 className="text-base font-semibold">No submissions found</h4>
                 <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-                  We couldn't find any recorded submissions for <strong>{email}</strong>. Check for any typos or submit using an email verification field.
+                  We couldn&apos;t find any recorded submissions for <strong>{email}</strong>. Check for any typos or submit using an email verification field.
                 </p>
               </Card>
             ) : (

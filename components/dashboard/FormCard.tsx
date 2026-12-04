@@ -238,7 +238,7 @@ export function FormCard({ form }: FormCardProps) {
       {/* Delete Confirmation Modal */}
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete '{formTitle}'?</AlertDialogTitle>
+          <AlertDialogTitle>Delete &apos;{formTitle}&apos;?</AlertDialogTitle>
           <AlertDialogDescription>
             This will permanently delete the form and all its responses. This cannot be undone.
           </AlertDialogDescription>

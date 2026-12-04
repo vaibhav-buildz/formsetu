@@ -1,7 +1,8 @@
 "use client"
 
+import Image from "next/image"
 import * as React from "react"
-import { useForm } from "react-hook-form"
+import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 
 import { createClient } from "@/lib/supabase"
@@ -86,7 +87,7 @@ export default function IdentitySettingsPage() {
     },
   })
 
-  const logoUrl = form.watch("logo_url")
+  const logoUrl = useWatch({ control: form.control, name: "logo_url" })
 
   React.useEffect(() => {
     async function loadOrgProfile() {
@@ -111,7 +112,7 @@ export default function IdentitySettingsPage() {
           form.reset({
             logo_url: data.logo_url || "",
             org_name: data.org_name || "",
-            org_type: (data.org_type as any) || "Company",
+            org_type: orgProfileSchema.shape.org_type.safeParse(data.org_type).data || "Company",
             tagline: data.tagline || "",
             primary_color: data.primary_color || "#C4622D",
             accent_color: data.accent_color || "#1F6F6B",
@@ -264,7 +265,7 @@ export default function IdentitySettingsPage() {
                   {logoUrl ? (
                     <div className="flex items-center gap-4">
                       <div className="relative h-20 w-20 overflow-hidden rounded-md border border-border bg-background p-1">
-                        <img
+                        <Image unoptimized width={128} height={128}
                           src={logoUrl}
                           alt="Organisation Logo"
                           className="h-full w-full object-contain"
