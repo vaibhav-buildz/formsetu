@@ -30,11 +30,11 @@ export async function GET(
     }
 
     const analytics = form.settings?.analytics || { questions: {} }
-    const questions = ((form as any).questions || []).sort(
-      (a: any, b: any) => a.position - b.position
+    const questions = (form.questions || []).sort(
+      (a: { position: number }, b: { position: number }) => a.position - b.position
     )
 
-    const heatmap = questions.map((q: any) => {
+    const heatmap = questions.map((q: { id: string; title: string; type: string }) => {
       const stats = analytics.questions?.[q.id] || { views: 0, answers: 0, drops: 0 }
       const completionRate = stats.views > 0 ? Math.round((stats.answers / stats.views) * 100) : 100
       return {
@@ -49,8 +49,7 @@ export async function GET(
     })
 
     return NextResponse.json({ heatmap })
-  } catch (caughtError) {
-    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+  } catch {
     console.error("Request operation failed")
     return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }

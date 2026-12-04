@@ -47,8 +47,7 @@ export async function GET(
     const summary = await summarizeResponsesWithAI(form.title, answersList)
 
     return NextResponse.json({ summary })
-  } catch (caughtError) {
-    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+  } catch {
     console.error("Request operation failed")
     return NextResponse.json(
       { error: "Unable to complete request" },

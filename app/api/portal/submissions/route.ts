@@ -67,8 +67,7 @@ export async function GET(req: NextRequest) {
         forms:form_id (
           id,
           title,
-          slug,
-          settings
+          slug
         )
       `)
       .eq("respondent_email", email)
@@ -79,7 +78,11 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
     }
 
-    const formatted = (responses || []).map((r: any) => {
+    const formatted = (responses || []).map((r: {
+      id: string; form_id: string; submitted_at: string; answers: Record<string, unknown> | null;
+      metadata: { approvals?: { status?: string }; approval_status?: string; certificate_url?: string; personaReport?: string; persona_report?: string } | null;
+      forms: { title: string; slug: string } | { title: string; slug: string }[] | null;
+    }) => {
       const formInfo = Array.isArray(r.forms) ? r.forms[0] : r.forms
       const metadata = r.metadata || {}
       return {
@@ -96,8 +99,7 @@ export async function GET(req: NextRequest) {
     })
 
     return NextResponse.json({ email, submissions: formatted })
-  } catch (caughtError) {
-    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+  } catch {
     console.error("Request operation failed")
     return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
