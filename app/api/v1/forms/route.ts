@@ -1,6 +1,18 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
 import { nanoid } from "nanoid"
+import { z } from "zod"
+
+const createFormSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  description: z.string().max(10000).default(""),
+  questions: z.array(z.object({
+    title: z.string().max(2000).optional(), type: z.string().max(50).optional(),
+    required: z.boolean().optional(), options: z.array(z.string()).max(200).optional(),
+    settings: z.record(z.string(), z.unknown()).optional(),
+  })).max(200).default([]),
+  settings: z.record(z.string(), z.unknown()).default({}),
+})
 
 const supabaseAdmin = createSupabaseAdminClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -79,8 +91,8 @@ export async function GET(req: NextRequest) {
       total: formattedForms.length,
       forms: formattedForms,
     })
-  } catch (caughtError) {
-    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+  } catch  {
+    
     console.error("Request operation failed")
     return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
@@ -104,14 +116,11 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const body = await req.json()
-    const { title, description, questions = [], settings = {} } = body
+    const parsed = createFormSchema.safeParse(await req.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: "Invalid form payload" }, { status: 400 })
+    const { title, description, questions, settings } = parsed.data
 
-    if (!title || typeof title !== "string") {
-      return NextResponse.json({ error: "Missing or invalid 'title' parameter." }, { status: 400 })
-    }
-
-    // Find any existing system/admin user or fallback user_id
+    // Resolve the key's owner before creating records.
     const { data: existingForm } = await supabaseAdmin
       .from("forms")
       .select("user_id")
@@ -148,7 +157,7 @@ export async function POST(req: NextRequest) {
 
     // Insert questions if provided
     if (Array.isArray(questions) && questions.length > 0) {
-      const questionRows = questions.map((q: any, idx: number) => ({
+      const questionRows = questions.map((q, idx) => ({
         form_id: newForm.id,
         title: q.title || `Question ${idx + 1}`,
         type: q.type || "short_text",
@@ -173,8 +182,8 @@ export async function POST(req: NextRequest) {
         publicUrl: `/f/${newForm.slug}`,
       },
     })
-  } catch (caughtError) {
-    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+  } catch  {
+    
     console.error("Request operation failed")
     return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }

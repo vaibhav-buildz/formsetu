@@ -66,8 +66,8 @@ export async function GET(
       total: submissions.length,
       submissions,
     })
-  } catch (caughtError) {
-    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+  } catch  {
+    
     return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }
@@ -144,8 +144,8 @@ export async function POST(
             metadata: newResponse.metadata,
             submitted_at: newResponse.submitted_at,
           }),
-        }).catch((wErr) => console.warn("Webhook dispatch error:", wErr))
-      } catch (wErr) {
+        }).catch(() => console.warn("Webhook dispatch failed"))
+      } catch {
         console.warn("Request operation failed")
       }
     }
@@ -156,8 +156,8 @@ export async function POST(
       submitted_at: newResponse.submitted_at,
       is_spam: isSpam,
     })
-  } catch (caughtError) {
-    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+  } catch  {
+    
     return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }
