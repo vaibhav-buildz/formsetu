@@ -32,3 +32,8 @@ test('public settings omit secrets and internal workflow data', () => {
   assert.deepEqual(projected, { collect_email: true, conversational_mode: false, password_hash: 'protected' })
   assert.equal(JSON.stringify(projected).includes('secret'), false)
 })
+
+test('public themes preserve display settings and omit nested credentials', () => {
+  const projected = publicFormSettings({ theme: { background: 'sand', fontFamily: 'Inter', developer_api_key: 'private' } })
+  assert.deepEqual(projected.theme, { background: 'sand', fontFamily: 'Inter' })
+})
