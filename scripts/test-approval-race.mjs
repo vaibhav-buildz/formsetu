@@ -16,7 +16,7 @@ test('approval compare-and-swap permits one concurrent decision and escapes stor
     let expected
     const chain = new Proxy({}, { get(_target, method) {
       if (method === 'then') return async resolve => {
-        if (table === 'forms') return resolve({ data: { title: '<script>private()</script>', settings: {} } })
+        if (table === 'forms') return resolve({ data: { title: '<script>private()</script>', settings: { approvalWorkflow: { enabled: true, stages: [{ stage: 1, approverEmail: 'fixture@example.invalid' }] } } } })
         if (!update) {
           if (++reads === 2) release()
           await barrier

@@ -70,6 +70,10 @@ export async function POST(
     }
     const workflow = form?.settings?.approvalWorkflow
     const stages = workflow?.stages || []
+    const activeStage = stages.find((stage: { stage: number; approverEmail?: string }) => stage.stage === payload.stage)
+    if (!workflow?.enabled || activeStage?.approverEmail?.toLowerCase() !== payload.approverEmail.toLowerCase()) {
+      return new Response("Approval configuration changed", { status: 409 })
+    }
 
     const approvals = metadata.approvals || {
       status: "pending",
@@ -113,10 +117,10 @@ export async function POST(
     if (!updated) return new Response("Decision already processed or changed", { status: 409 })
 
     const nextStage = action === "approve" ? stages.find((s: { stage: number }) => s.stage === payload.stage + 1) : undefined
-    if (nextStage?.approverEmail) {
+    if (nextStage?.approverEmail && process.env.RESEND_API_KEY) {
         // Dispatch email to next approver
         try {
-          const origin = new URL(request.url).origin
+          const origin = process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL).origin : new URL(request.url).origin
           const approveToken = createApprovalToken({
             responseId: response.id,
             formId: payload.formId,
@@ -139,7 +143,7 @@ export async function POST(
             html: `
               <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; rounded: 8px;">
                 <h2 style="color: #0f172a;">Submission Awaiting Your Stage ${nextStage.stage} Approval</h2>
-                <p>A response for <strong>${form?.title}</strong> was approved by stage ${payload.stage} and now requires your review.</p>
+                <p>A response for <strong>${escapeHtml(form?.title || "Form")}</strong> was approved by stage ${payload.stage} and now requires your review.</p>
                 <div style="margin: 24px 0; display: flex; gap: 12px;">
                   <a href="${origin}/api/approvals/${approveToken}?action=approve" style="background-color: #10b981; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold;">Approve</a>
                   &nbsp;&nbsp;
