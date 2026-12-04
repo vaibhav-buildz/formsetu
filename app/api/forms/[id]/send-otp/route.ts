@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto"
 import { createServerClient } from "@supabase/ssr"
 import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
 import { cookies } from "next/headers"
@@ -69,7 +70,7 @@ export async function POST(
     const email = emailResult.data.trim().toLowerCase()
 
     // Generate 6-digit numeric OTP code
-    const code = Math.floor(100000 + Math.random() * 900000).toString()
+    const code = randomInt(100000, 1000000).toString()
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString() // 10 minutes
 
     // Admin client for DB write
@@ -82,17 +83,10 @@ export async function POST(
       serviceRoleKey!
     )
 
-    console.log("[SEND-OTP DEBUG INSERT PAYLOAD]", {
-      form_id: form.id,
-      email,
-      otp: code,
-      verified: false,
-      expires_at: expiresAt,
-      hasServiceRoleKey: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
-    })
+
 
     // Save record to email_otp_verifications
-    const { data: insertData, error: dbError } = await dbClient
+    const { error: dbError } = await dbClient
       .from("email_otp_verifications")
       .insert([
         {
@@ -105,12 +99,12 @@ export async function POST(
       ])
       .select()
 
-    console.log("[SEND-OTP DEBUG INSERT RESULT]", { insertData, dbError })
+
 
     if (dbError) {
-      console.error("Error saving OTP to database:", dbError)
+      console.error("Verification operation failed")
       return NextResponse.json(
-        { error: `Database error saving OTP: ${dbError.message}` },
+        { error: "Unable to store verification code" },
         { status: 500 }
       )
     }
@@ -131,21 +125,22 @@ export async function POST(
       </div>
     `
 
-    const resendResult = await resend.emails.send({
+    const { error: deliveryError } = await resend.emails.send({
       from: "FormSetu <onboarding@resend.dev>",
       to: [email],
       subject: `Your verification code for "${form.title || "FormSetu"}"`,
       html: htmlBody,
     })
 
-    console.log("OTP Email sent result:", resendResult)
 
+
+    if (deliveryError) return NextResponse.json({ error: "Unable to deliver verification code" }, { status: 503 })
     return NextResponse.json({
       success: true,
       message: "Verification code sent to your email",
     })
-  } catch (error: any) {
-    console.error("Error sending OTP:", error)
-    return NextResponse.json({ error: error.message || "Failed to send verification code" }, { status: 500 })
+  } catch {
+    console.error("Verification operation failed")
+    return NextResponse.json({ error: "Unable to complete verification" }, { status: 500 })
   }
 }

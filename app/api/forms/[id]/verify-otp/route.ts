@@ -66,14 +66,7 @@ export async function POST(
     const cleanEmail = email.trim().toLowerCase()
     const cleanCode = code.trim()
 
-    console.log("[VERIFY-OTP LOOKUP INPUTS]", {
-      routeParamId: id,
-      resolvedFormId: form.id,
-      rawEmailInput: email,
-      cleanEmailNormalized: cleanEmail,
-      rawCodeInput: code,
-      cleanCodeNormalized: cleanCode,
-    })
+
 
     const serviceRoleKey =
       process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -85,7 +78,6 @@ export async function POST(
     )
 
     const now = Date.now()
-    const nowIso = new Date().toISOString()
 
     // Find recent OTP verifications for this form and email
     const { data: records, error: fetchError } = await dbClient
@@ -96,30 +88,7 @@ export async function POST(
       .order("created_at", { ascending: false })
       .limit(10)
 
-    console.log("[VERIFY-OTP DEBUG QUERY RESULT]", {
-      submittedFormId: form.id,
-      submittedEmail: cleanEmail,
-      submittedCode: cleanCode,
-      serverNowIso: nowIso,
-      serverNowTime: now,
-      fetchError: fetchError?.message || null,
-      recordsCount: records?.length || 0,
-      records: records?.map((r) => {
-        const expTime = new Date(r.expires_at).getTime()
-        const storedOtp = r.otp ?? r.code
-        return {
-          id: r.id,
-          otp: storedOtp,
-          otpType: typeof storedOtp,
-          otpMatch: String(storedOtp).trim() === cleanCode,
-          expires_at: r.expires_at,
-          expiresAtTime: expTime,
-          isExpired: isNaN(expTime) || expTime < now,
-          verified: r.verified,
-          created_at: r.created_at,
-        }
-      }),
-    })
+
 
     if (fetchError || !records || records.length === 0) {
       return NextResponse.json(
@@ -163,7 +132,8 @@ export async function POST(
       .eq("id", matchingRecord.id)
 
     if (updateErr) {
-      console.error("[VERIFY-OTP] Failed to update verified status:", updateErr)
+      console.error("Verification operation failed")
+      return NextResponse.json({ error: "Unable to save verification" }, { status: 503 })
     }
 
     return NextResponse.json({
@@ -171,10 +141,10 @@ export async function POST(
       verified: true,
       message: "Email successfully verified",
     })
-  } catch (error: any) {
-    console.error("Error verifying OTP:", error)
+  } catch {
+    console.error("Verification operation failed")
     return NextResponse.json(
-      { error: error.message || "Failed to verify code" },
+      { error: "Unable to complete verification" },
       { status: 500 }
     )
   }
