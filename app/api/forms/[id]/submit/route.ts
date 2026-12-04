@@ -190,6 +190,7 @@ export async function POST(
       spamReason: spamCheck.reason,
       personaReport: personaReport || undefined,
       submittedAt: new Date().toISOString(),
+      ...(form.settings?.approvalWorkflow?.enabled ? { approvals: { status: "pending", currentStage: 1, history: [] } } : {}),
     }
 
     const insertRow: Record<string, unknown> = {
@@ -392,9 +393,11 @@ export async function POST(
           })
 
         if (!certUploadErr) {
-          metadata.certificate_path = storagePath
-          await adminSupabase.from("responses").update({ metadata }).eq("id", response.id)
-          certificateUrl = await certificateDownload(adminSupabase, form.id, response.id, metadata)
+          const linked = await adminSupabase.rpc("formsetu_attach_certificate", { p_response_id: response.id, p_path: storagePath })
+          if (!linked.error && linked.data) {
+            metadata.certificate_path = storagePath
+            certificateUrl = await certificateDownload(adminSupabase, form.id, response.id, metadata)
+          }
         }
       } catch {
         console.error("Request operation failed")
@@ -417,7 +420,7 @@ export async function POST(
     // 18. Slot booking lock
 
     // 20. Approval Workflow Initiation
-    if (form.settings?.approvalWorkflow?.enabled && response?.id) {
+    if (form.settings?.approvalWorkflow?.enabled && response?.id && process.env.RESEND_API_KEY) {
       try {
         const stages = form.settings.approvalWorkflow.stages || []
         const stage1 = stages[0]
@@ -437,13 +440,6 @@ export async function POST(
             approverEmail: stage1.approverEmail,
             action: "reject",
           })
-
-          metadata.approvals = {
-            status: "pending",
-            currentStage: 1,
-            history: [],
-          }
-          await adminSupabase.from("responses").update({ metadata }).eq("id", response.id)
 
           await resend.emails.send({
             from: "FormSetu Approvals <onboarding@resend.dev>",

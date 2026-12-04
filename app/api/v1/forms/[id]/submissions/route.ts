@@ -113,7 +113,8 @@ export async function POST(
     // Insert response
     const { data: newResponse, error } = await supabaseAdmin.rpc("formsetu_insert_response", {
       p_row: { form_id: formId, respondent_email: respondent_email || null, answers,
-        metadata: { is_spam: isSpam, spam_reason: spamReason, source: "developer_api_v1", approval_status: "pending" } },
+        metadata: { is_spam: isSpam, spam_reason: spamReason, source: "developer_api_v1", approval_status: "pending",
+          ...(authResult.form.settings?.approvalWorkflow?.enabled ? { approvals: { status: "pending", currentStage: 1, history: [] } } : {}) } },
       p_key: req.headers.get("idempotency-key"),
     })
     if (error || !newResponse) {

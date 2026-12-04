@@ -212,6 +212,30 @@ try {
     assert.equal('versions' in history[1].settings, false)
     await owner.client.from('forms').delete().eq('id', made.data.id)
   })
+  await check('certificate metadata merges preserve concurrent approval decisions', async () => {
+    const made = await owner.client.from('forms').insert({ user_id: owner.id, slug: randomUUID(), status: 'published' }).select().single()
+    assert.equal(made.error, null)
+    const initial = { approvals: { status: 'pending', currentStage: 1, history: [] } }
+    const saved = await admin.rpc('formsetu_insert_response', { p_row: { form_id: made.data.id, answers: {}, metadata: initial } })
+    assert.equal(saved.error, null)
+    const path = `${made.data.id}/${saved.data.id}.pdf`
+    try {
+      assert.equal((await admin.storage.from('certificates').upload(path, Buffer.from('%PDF-1.4\nSynthetic'), { contentType: 'application/pdf' })).error, null)
+      const [decision, linked] = await Promise.all([
+        admin.from('responses').update({ metadata: { approvals: { ...initial.approvals, status: 'approved' } } }).eq('id', saved.data.id).eq('metadata', JSON.stringify(initial)).select('id').maybeSingle(),
+        admin.rpc('formsetu_attach_certificate', { p_response_id: saved.data.id, p_path: path }),
+      ])
+      assert.equal(decision.error, null); assert.equal(linked.error, null); assert.equal(linked.data, true)
+      const metadata = (await admin.from('responses').select('metadata').eq('id', saved.data.id).single()).data.metadata
+      assert.equal(metadata.certificate_path, path)
+      assert.equal(metadata.approvals.status, decision.data ? 'approved' : 'pending')
+      assert.equal((await admin.rpc('formsetu_attach_certificate', { p_response_id: saved.data.id, p_path: 'foreign/private.pdf' })).data, false)
+      assert.ok((await anonymous.rpc('formsetu_attach_certificate', { p_response_id: saved.data.id, p_path: path })).error)
+    } finally {
+      await admin.storage.from('certificates').remove([path])
+      await owner.client.from('forms').delete().eq('id', made.data.id)
+    }
+  })
 } catch (error) {
   results.push({ name: 'Integration setup', status: 'FAIL', reason: error.message.slice(0, 400) })
   process.exitCode = 1
