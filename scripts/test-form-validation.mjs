@@ -1,17 +1,14 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import vm from 'node:vm'
 import test from 'node:test'
-import ts from 'typescript'
-import { z } from 'zod'
-
-const functions = {}
-vm.runInNewContext(ts.transpileModule(readFileSync('components/form-builder/PublicFormFill.tsx', 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
-}).outputText, { exports: functions, require: name => name === 'zod' ? { z } : {}, console })
-const { validateQuestion, evaluateRules, parseSections } = functions
+import { validateQuestion, evaluateRules, parseSections, validateSubmissionAnswers } from '../lib/form-validation.ts'
 const types = ['short_text', 'long_text', 'multiple_choice', 'checkbox', 'dropdown', 'file_upload', 'signature', 'phone', 'slot_booking']
 const values = ['Name', 'Description', 'A', ['A'], 'A', 'form/file.pdf', 'data:image/png;base64,fixture', '9876543210', '2026-12-05 9:00 AM - 9:30 AM']
+
+test('server rejects missing required answers, foreign question IDs, invalid types and choices', () => {
+  const questions = [{ id: 'choice', type: 'dropdown', title: 'Choice', required: true, position: 0, options: ['A'] }]
+  for (const answers of [{}, { choice: 'B' }, { choice: {} }, { choice: 'A', foreign: 'injected' }]) assert.equal(typeof validateSubmissionAnswers(questions, answers), 'string')
+  assert.equal(validateSubmissionAnswers(questions, { choice: 'A' }), null)
+})
 
 for (const [index, type] of types.entries()) {
   test(`${type} rejects missing required input and accepts a representative value`, () => {

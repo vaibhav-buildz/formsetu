@@ -1,3 +1,4 @@
+import { validateSubmissionAnswers } from "@/lib/form-validation"
 import { dispatchWebhook } from "@/lib/webhook"
 import type { ResponseMetadata } from "@/types/forms"
 import { createServerClient } from "@supabase/ssr"
@@ -85,6 +86,11 @@ export async function POST(
         { status: 400 }
       )
     }
+
+    const { data: formQuestions, error: questionError } = await publishedReader.from("questions").select("id,type,title,required,position,options,settings,rules").eq("form_id", form.id)
+    if (questionError || !formQuestions) return NextResponse.json({ error: "Unable to validate response" }, { status: 503 })
+    const answerError = validateSubmissionAnswers(formQuestions, answers)
+    if (answerError) return NextResponse.json({ error: answerError }, { status: 400 })
 
     const mode: "none" | "login" | "otp" =
       form.settings?.email_verification_mode ||
@@ -460,6 +466,7 @@ export async function POST(
       try {
         await dispatchWebhook(form.settings.webhookUrl, {
           event: "form_response.submitted", form_id: form.id, response_id: response.id,
+          form_title: form.title, submitted_at: new Date().toISOString(),
           answers, metadata,
         }, form.settings.webhookSecret)
       } catch {
