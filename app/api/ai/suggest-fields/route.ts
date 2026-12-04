@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server"
 import { suggestNextFieldsWithAI } from "@/lib/ai"
+import { createAuthenticatedClient } from "@/lib/server-auth"
 
 export async function POST(request: Request) {
   try {
     const body = await request.json()
     const { formTitle, currentQuestionTitles } = body
+    const client = await createAuthenticatedClient()
+    const { data: { user } } = await client.auth.getUser()
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
     const suggestions = await suggestNextFieldsWithAI(
       formTitle || "Form",

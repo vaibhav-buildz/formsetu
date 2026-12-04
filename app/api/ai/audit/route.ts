@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { auditFormWithAI } from "@/lib/ai"
+import { createAuthenticatedClient } from "@/lib/server-auth"
 
 export async function POST(request: Request) {
   try {
@@ -15,6 +16,9 @@ export async function POST(request: Request) {
       )
     }
 
+    const client = await createAuthenticatedClient()
+    const { data: { user } } = await client.auth.getUser()
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     const audit = await auditFormWithAI(
       formTitle || "Untitled Form",
       formDescription || "",
