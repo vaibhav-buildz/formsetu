@@ -9,6 +9,14 @@ export async function middleware(request: NextRequest) {
   })
 
   const pathname = request.nextUrl.pathname
+  if (pathname.startsWith("/api/")) {
+    const origin = request.headers.get("origin")
+    const appOrigin = process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL).origin : request.nextUrl.origin
+    if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && origin && origin !== appOrigin) {
+      return NextResponse.json({ error: "Cross-origin mutation denied" }, { status: 403 })
+    }
+    return response
+  }
 
   // Allow auth callback to pass through without session check
   if (pathname.startsWith("/auth/callback")) {
@@ -59,6 +67,7 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/api/:path*",
     "/dashboard/:path*",
     "/login",
     "/signup",
