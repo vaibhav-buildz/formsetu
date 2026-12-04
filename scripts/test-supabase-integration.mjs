@@ -1,0 +1,104 @@
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { readFile, writeFile } from 'node:fs/promises'
+import { createClient } from '@supabase/supabase-js'
+
+const config = JSON.parse(await readFile('coverage/formsetu-audit/supabase-local-env.json', 'utf8'))
+assert.ok(['127.0.0.1', 'localhost'].includes(new URL(config.API_URL).hostname), 'This test only permits the local disposable stack')
+const options = { auth: { persistSession: false, autoRefreshToken: false } }
+const admin = createClient(config.API_URL, config.SERVICE_ROLE_KEY, options)
+const anonymous = createClient(config.API_URL, config.ANON_KEY, options)
+const identities = []
+const results = []
+async function check(name, execute) {
+  const start = performance.now()
+  try { await execute(); results.push({ name, status: 'PASS', durationMs: performance.now() - start }) }
+  catch (error) { results.push({ name, status: 'FAIL', reason: error.message.slice(0, 400) }); process.exitCode = 1 }
+  console.log(`${results.at(-1).status} ${name}`)
+}
+async function identity() {
+  const email = `isolated-${randomUUID()}@example.invalid`
+  const password = `Fixture-${randomUUID()}`
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true })
+  assert.equal(error, null)
+  identities.push(data.user.id)
+  const client = createClient(config.API_URL, config.ANON_KEY, options)
+  assert.equal((await client.auth.signInWithPassword({ email, password })).error, null)
+  return { id: data.user.id, client }
+}
+try {
+  const owner = await identity()
+  const other = await identity()
+  const { data: form, error } = await owner.client.from('forms').insert({ user_id: owner.id, title: 'Isolated integration', slug: randomUUID(), status: 'draft', settings: { response_limit: 2 } }).select().single()
+  assert.equal(error, null)
+  await check('two real identities authenticate and own separate sessions', async () => {
+    assert.equal((await owner.client.auth.getUser()).data.user.id, owner.id)
+    assert.equal((await other.client.auth.getUser()).data.user.id, other.id)
+  })
+  await check('non-owner and anonymous cannot read private form rows', async () => {
+    for (const client of [other.client, anonymous]) assert.deepEqual((await client.from('forms').select('*').eq('id', form.id)).data, [])
+  })
+  await check('non-owner cannot update or claim ownership', async () => {
+    assert.deepEqual((await other.client.from('forms').update({ title: 'Forbidden' }).eq('id', form.id).select()).data, [])
+    assert.ok((await other.client.from('forms').insert({ user_id: owner.id, slug: randomUUID() })).error)
+    assert.equal((await owner.client.from('forms').select('title').eq('id', form.id).single()).data.title, 'Isolated integration')
+  })
+  const questionIds = [randomUUID(), randomUUID()]
+  assert.equal((await owner.client.from('questions').insert(questionIds.map((id, position) => ({ id, form_id: form.id, type: 'short_text', title: `Question ${position}`, position })))).error, null)
+  await check('atomic reorder applies complete order', async () => {
+    assert.equal((await owner.client.rpc('formsetu_reorder_questions', { p_form_id: form.id, p_ids: [...questionIds].reverse() })).error, null)
+    assert.deepEqual((await owner.client.from('questions').select('id').eq('form_id', form.id).order('position')).data.map(q => q.id), [...questionIds].reverse())
+  })
+  await check('invalid reorder rolls back all positions', async () => {
+    assert.ok((await owner.client.rpc('formsetu_reorder_questions', { p_form_id: form.id, p_ids: [questionIds[0], questionIds[0]] })).error)
+    assert.deepEqual((await owner.client.from('questions').select('id').eq('form_id', form.id).order('position')).data.map(q => q.id), [...questionIds].reverse())
+    assert.ok((await other.client.rpc('formsetu_reorder_questions', { p_form_id: form.id, p_ids: questionIds })).error)
+  })
+  assert.equal((await owner.client.from('forms').update({ status: 'published' }).eq('id', form.id)).error, null)
+  await check('published form raw metadata stays private under RLS', async () => {
+    for (const client of [other.client, anonymous]) assert.deepEqual((await client.from('forms').select('*').eq('id', form.id)).data, [])
+  })
+  const p_row = { form_id: form.id, answers: { [questionIds[0]]: 'Synthetic' }, metadata: {}, respondent_email: null }
+  await check('public quota is serialized across concurrent transactions', async () => {
+    const attempts = await Promise.all(Array.from({ length: 6 }, () => admin.rpc('formsetu_insert_response', { p_row, p_key: randomUUID() })))
+    assert.equal(attempts.filter(result => !result.error).length, 2)
+    assert.equal((await admin.from('responses').select('id', { count: 'exact' }).eq('form_id', form.id)).count, 2)
+  })
+  await check('anonymous and authenticated clients cannot invoke privileged insertion RPC', async () => {
+    for (const client of [anonymous, owner.client, other.client]) assert.ok((await client.rpc('formsetu_insert_response', { p_row })).error)
+  })
+  await check('idempotent retry returns stored response even after quota is exhausted', async () => {
+    await admin.from('responses').delete().eq('form_id', form.id)
+    const p_key = randomUUID()
+    const first = await admin.rpc('formsetu_insert_response', { p_row, p_key })
+    assert.equal(first.error, null)
+    await admin.rpc('formsetu_insert_response', { p_row, p_key: randomUUID() })
+    const retry = await admin.rpc('formsetu_insert_response', { p_row, p_key })
+    assert.equal(retry.error, null)
+    assert.equal(retry.data.id, first.data.id)
+    assert.equal(retry.data._replayed, true)
+    assert.ok((await admin.rpc('formsetu_insert_response', { p_row: { ...p_row, answers: { changed: true } }, p_key })).error)
+    assert.equal((await admin.from('responses').select('id', { count: 'exact' }).eq('form_id', form.id)).count, 2)
+  })
+  await check('response ownership is enforced across accounts', async () => {
+    assert.equal((await owner.client.from('responses').select('id').eq('form_id', form.id)).data.length, 2)
+    for (const client of [anonymous, other.client]) assert.deepEqual((await client.from('responses').select('*').eq('form_id', form.id)).data, [])
+  })
+  await check('expired forms reject new writes', async () => {
+    assert.equal((await owner.client.from('forms').update({ settings: { expires_at: '2000-01-01T00:00:00Z' } }).eq('id', form.id)).error, null)
+    assert.ok((await admin.rpc('formsetu_insert_response', { p_row })).error)
+  })
+  await check('form deletion cascades questions responses and retry keys', async () => {
+    assert.equal((await owner.client.from('forms').delete().eq('id', form.id)).error, null)
+    for (const table of ['questions', 'responses', 'formsetu_submission_keys']) assert.equal((await admin.from(table).select('*').eq('form_id', form.id)).data.length, 0)
+  })
+} catch (error) {
+  results.push({ name: 'Integration setup', status: 'FAIL', reason: error.message.slice(0, 400) })
+  process.exitCode = 1
+} finally {
+  for (const id of identities) {
+    const { error } = await admin.auth.admin.deleteUser(id)
+    if (error) { results.push({ name: 'Disposable identity cleanup', status: 'FAIL' }); process.exitCode = 1 }
+  }
+  await writeFile('coverage/formsetu-audit/supabase-integration-results.json', JSON.stringify(results, null, 2))
+}
