@@ -111,15 +111,19 @@ export async function PATCH(
       .from("forms")
       .update(updateData)
       .eq("id", id)
+      .eq("user_id", user.id)
+      .eq("settings", JSON.stringify(existingForm.settings || {}))
+      .eq("status", existingForm.status)
       .select()
-      .single()
+      .maybeSingle()
 
 
 
     if (updateError) {
       console.error("Request operation failed")
-      return NextResponse.json({ error: updateError.message }, { status: 500 })
+      return NextResponse.json({ error: "Unable to update form" }, { status: 500 })
     }
+    if (!updatedForm) return NextResponse.json({ error: "Form changed. Reload before saving again." }, { status: 409 })
 
     return NextResponse.json(updatedForm)
   } catch  {
@@ -187,7 +191,7 @@ export async function DELETE(
 
     if (deleteError) {
       console.error("Request operation failed")
-      return NextResponse.json({ error: deleteError.message }, { status: 500 })
+      return NextResponse.json({ error: "Unable to delete form" }, { status: 500 })
     }
 
     return NextResponse.json({ success: true })
