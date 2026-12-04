@@ -127,6 +127,15 @@ try {
     assert.equal((await owner.client.from('forms').delete().eq('id', form.id)).error, null)
     for (const table of ['questions', 'responses', 'formsetu_submission_keys']) assert.equal((await admin.from(table).select('*').eq('form_id', form.id)).data.length, 0)
   })
+  await check('account deletion cascades owned data while preserving the other account', async () => {
+    const disposable = await identity()
+    const created = await disposable.client.from('forms').insert({ user_id: disposable.id, slug: randomUUID() }).select().single()
+    assert.equal(created.error, null)
+    assert.equal((await admin.auth.admin.deleteUser(disposable.id)).error, null)
+    identities.splice(identities.indexOf(disposable.id), 1)
+    assert.deepEqual((await admin.from('forms').select('id').eq('id', created.data.id)).data, [])
+    assert.equal((await other.client.auth.getUser()).data.user.id, other.id)
+  })
 } catch (error) {
   results.push({ name: 'Integration setup', status: 'FAIL', reason: error.message.slice(0, 400) })
   process.exitCode = 1
