@@ -152,8 +152,8 @@ export default function ProfilePage() {
             contact_email: orgData.contact_email || "",
           })
         }
-      } catch (err) {
-        console.error("Error loading user profile data:", err)
+      } catch  {
+        console.error("Error loading user profile data:")
       } finally {
         setFetching(false)
       }

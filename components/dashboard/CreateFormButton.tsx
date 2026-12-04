@@ -28,7 +28,7 @@ export function CreateFormButton() {
       router.push(`/dashboard/forms/${form.id}/edit`)
     } catch (caughtError) {
     const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
-      console.error("Create form error:", err)
+      console.error("Create form error:")
       setCreateError(err?.message || "Something went wrong creating the form.")
     } finally {
       setLoading(false)

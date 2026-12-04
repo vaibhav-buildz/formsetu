@@ -89,8 +89,8 @@ export function SlotBookingPicker({
           setBookedSlots(data.bookedSlots || [])
         }
       })
-      .catch((err) => {
-        console.warn("Could not fetch booked slots:", err)
+      .catch(() => {
+        console.warn("Could not fetch booked slots:")
       })
       .finally(() => {
         if (!isCancelled) {

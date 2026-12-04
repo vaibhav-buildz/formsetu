@@ -71,7 +71,7 @@ export default async function PublicFormPage({
     initialResponseCount = responseCount ?? 0
 
     if (countError) {
-      console.error("Error querying response count:", countError)
+      console.error("Error querying response count:")
     }
 
     if (initialResponseCount >= responseLimitNum) {

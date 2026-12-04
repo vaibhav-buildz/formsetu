@@ -73,8 +73,8 @@ export function VoiceInputButton({ onTranscript, disabled, currentValue = "" }: 
 
       recognitionRef.current = recognition
       recognition.start()
-    } catch (err) {
-      console.error("Speech recognition startup error:", err)
+    } catch  {
+      console.error("Speech recognition startup error:")
       setIsListening(false)
     }
   }

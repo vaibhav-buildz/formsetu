@@ -47,8 +47,8 @@ export function SmartFieldSuggestions({
             setSuggestions(data.suggestions)
           }
         }
-      } catch (err) {
-        console.warn("Field suggestions error:", err)
+      } catch  {
+        console.warn("Field suggestions error:")
       } finally {
         setLoading(false)
       }

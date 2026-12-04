@@ -69,7 +69,7 @@ export function FormCard({ form }: FormCardProps) {
       router.refresh()
     } catch (caughtError) {
     const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
-      console.error("Delete form error:", err)
+      console.error("Delete form error:")
       setCardError(err.message || "Failed to delete form")
     } finally {
       setIsDeleting(false)
@@ -91,7 +91,7 @@ export function FormCard({ form }: FormCardProps) {
       router.push(`/dashboard/forms/${data.newFormId}/edit`)
     } catch (caughtError) {
     const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
-      console.error("Duplicate form error:", err)
+      console.error("Duplicate form error:")
       setCardError(err.message || "Failed to duplicate form")
     } finally {
       setIsDuplicating(false)

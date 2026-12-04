@@ -107,7 +107,7 @@ export default function IdentitySettingsPage() {
           .maybeSingle()
 
         if (error) {
-          console.error("Error fetching profile:", error)
+          console.error("Error fetching profile:")
         } else if (data) {
           form.reset({
             logo_url: data.logo_url || "",
@@ -120,8 +120,8 @@ export default function IdentitySettingsPage() {
             contact_email: data.contact_email || "",
           })
         }
-      } catch (err) {
-        console.error("Unexpected error loading profile:", err)
+      } catch  {
+        console.error("Unexpected error loading profile:")
       } finally {
         setFetching(false)
       }
@@ -157,7 +157,7 @@ export default function IdentitySettingsPage() {
         .upload(filePath, file, { upsert: true })
 
       if (uploadErr) {
-        console.error("Storage upload error:", uploadErr)
+        console.error("Storage upload error:")
         setUploadError(uploadErr.message)
         return
       }
@@ -171,7 +171,7 @@ export default function IdentitySettingsPage() {
       }
     } catch (caughtError) {
     const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
-      console.error("Logo upload exception:", err)
+      console.error("Logo upload exception:")
       setUploadError(err?.message || "Failed to upload logo image.")
     } finally {
       setUploadingLogo(false)
@@ -212,7 +212,7 @@ export default function IdentitySettingsPage() {
         .upsert(payload, { onConflict: "user_id" })
 
       if (error) {
-        console.error("Supabase upsert error:", error)
+        console.error("Supabase upsert error:")
         setErrorMessage(error.message)
         return
       }
@@ -223,7 +223,7 @@ export default function IdentitySettingsPage() {
       }, 3000)
     } catch (caughtError) {
     const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
-      console.error("Save profile error:", err)
+      console.error("Save profile error:")
       setErrorMessage(err?.message || "An unexpected error occurred.")
     } finally {
       setLoading(false)

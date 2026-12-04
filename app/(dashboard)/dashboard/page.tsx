@@ -47,7 +47,7 @@ export default async function DashboardPage() {
     .order("created_at", { ascending: false })
 
   if (error) {
-    console.error("Error fetching forms for user:", user.id, error)
+    console.error("Error fetching forms for user:")
   }
 
   return (

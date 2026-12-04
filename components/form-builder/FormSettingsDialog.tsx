@@ -225,7 +225,7 @@ export function FormSettingsDialog({
       }, 300)
     } catch (caughtError) {
     const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
-      console.error("Save settings error:", err)
+      console.error("Save settings error:")
       setSaveError(err.message || "Failed to save form settings")
     } finally {
       setIsSaving(false)

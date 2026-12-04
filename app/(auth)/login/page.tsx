@@ -128,7 +128,7 @@ function LoginForm() {
       })
 
       if (authError) {
-        console.error("Supabase login error:", authError)
+        console.error("Supabase login error:")
         setError(authError.message)
         return
       }
@@ -137,7 +137,7 @@ function LoginForm() {
       router.refresh()
     } catch (caughtError) {
     const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
-      console.error("Unhandled login exception:", err)
+      console.error("Unhandled login exception:")
       setError(err?.message || "An unexpected error occurred during login.")
     } finally {
       setLoading(false)

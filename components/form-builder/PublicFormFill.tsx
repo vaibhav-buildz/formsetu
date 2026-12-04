@@ -127,7 +127,7 @@ function FileUploadField({ formId, question, field }: FileUploadFieldProps) {
       field.onChange(storagePath)
     } catch (caughtError) {
     const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
-      console.error("Storage upload error:", error)
+      console.error("Storage upload error:")
       setUploadError(error.message || "Failed to upload file. Please try again.")
     } finally {
       setIsUploading(false)
@@ -557,8 +557,8 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
             localStorage.removeItem("formsetu_offline_queue")
           }
         }
-      } catch (e) {
-        console.warn("Offline sync error:", e)
+      } catch  {
+        console.warn("Offline sync error:")
       }
     }
 
@@ -596,8 +596,8 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
         } else {
           setUserEmail(null)
         }
-      } catch (err) {
-        console.error("Error fetching session user:", err)
+      } catch  {
+        console.error("Error fetching session user:")
         setUserEmail(null)
       } finally {
         setIsCheckingAuth(false)
@@ -1036,8 +1036,8 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
         setSubmissionsCount((prev) => prev + 1)
         setSubmitted(true)
         return
-      } catch (e) {
-        console.error("Local queue storage error:", e)
+      } catch  {
+        console.error("Local queue storage error:")
       }
     }
 
@@ -1072,7 +1072,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
           return
         } catch {}
       }
-      console.error("Submission error:", err)
+      console.error("Submission error:")
       setSubmitError(err.message || "Something went wrong. Please try again.")
     }
   }

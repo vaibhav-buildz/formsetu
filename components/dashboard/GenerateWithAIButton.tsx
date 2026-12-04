@@ -72,7 +72,7 @@ export function GenerateWithAIButton() {
       router.push(`/dashboard/forms/${data.formId}/edit`)
     } catch (caughtError) {
     const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
-      console.error("AI form generator error:", err)
+      console.error("AI form generator error:")
       setError(err?.message || "AI generation failed, please try again")
     } finally {
       setLoading(false)

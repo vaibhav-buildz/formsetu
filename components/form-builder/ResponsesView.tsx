@@ -112,9 +112,9 @@ function FileDownloadLink({ path }: { path: string }) {
       } else {
         setDownloadErr(data.error || "Failed to download")
       }
-    } catch (caughtError) {
-    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
-      console.error("Error fetching signed URL:", err)
+    } catch  {
+
+      console.error("Error fetching signed URL:")
       setDownloadErr("Failed to download")
     } finally {
       setLoading(false)
@@ -211,8 +211,8 @@ export function ResponsesView({ form, questions, responses }: ResponsesViewProps
       if (res.ok && Array.isArray(data.heatmap)) {
         setHeatmap(data.heatmap)
       }
-    } catch (err) {
-      console.warn("Error fetching drop-off heatmap:", err)
+    } catch  {
+      console.warn("Error fetching drop-off heatmap:")
     } finally {
       setHeatmapLoading(false)
     }

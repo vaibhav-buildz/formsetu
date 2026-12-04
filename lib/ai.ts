@@ -131,13 +131,13 @@ Return ONLY valid JSON matching this schema.`
   try {
     parsedRaw = JSON.parse(cleanJson)
   } catch {
-    console.error("JSON parse error from Gemini output:", responseText)
+    console.error("JSON parse error from Gemini output:")
     throw new Error("Failed to parse Gemini response as JSON.")
   }
 
   const parsed = generatedFormSchema.safeParse(parsedRaw)
   if (!parsed.success) {
-    console.error("Zod validation error for generated form:", parsed.error)
+    console.error("Zod validation error for generated form:")
     throw new Error("Generated form structure does not match expected schema.")
   }
 
@@ -205,9 +205,9 @@ Respond with JSON:
     })
     const text = res.text || "{}"
     return JSON.parse(text.replace(/```(?:json)?/g, "").trim())
-  } catch (caughtError) {
-    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
-    console.warn("AI audit fallback triggered:", err?.message)
+  } catch  {
+
+    console.warn("AI audit fallback triggered:")
     return {
       overallScore: 85,
       summary: "Form is reasonably well structured.",
@@ -312,9 +312,9 @@ Return ONLY valid JSON matching this structure:
     })
     const text = res.text || "{}"
     return JSON.parse(text.replace(/```(?:json)?/g, "").trim())
-  } catch (caughtError) {
-    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
-    console.error("summarizeResponsesWithAI error:", err)
+  } catch  {
+
+    console.error("summarizeResponsesWithAI error:")
     return {
       keyFindings: [`Collected ${sample.length} responses. General feedback is positive.`],
       commonThemes: ["High engagement on core questions.", "Consistent interest in follow-ups."],
@@ -349,8 +349,8 @@ Generate a friendly, personalized report directly addressed to the respondent ba
       systemInstruction: "You are a helpful, professional personal assessment guide.",
     })
     return res.text || "Thank you for your submission!"
-  } catch (err) {
-    console.warn("generatePersonaReportWithAI error:", err)
+  } catch  {
+    console.warn("generatePersonaReportWithAI error:")
     return "Thank you for your submission! Your responses have been processed."
   }
 }

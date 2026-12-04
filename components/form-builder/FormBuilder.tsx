@@ -107,7 +107,7 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title: titleToSave }),
-    }).catch((err) => console.error("Failed to update form title", err))
+    }).catch(() => console.error("Failed to update form title"))
   }
 
   const handlePublish = async () => {
@@ -174,8 +174,8 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
         console.error("Failed to publish form")
       }
 
-    } catch (err) {
-      console.error("Error publishing form", err)
+    } catch  {
+      console.error("Error publishing form")
     } finally {
       setIsPublishing(false)
     }
@@ -201,8 +201,8 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
           body: JSON.stringify(q),
         }).catch(() => {})
       }
-    } catch (err) {
-      console.error("Rollback error:", err)
+    } catch  {
+      console.error("Rollback error:")
     }
   }
 
@@ -233,8 +233,8 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
       } else {
         console.error("Failed to unpublish form")
       }
-    } catch (err) {
-      console.error("Error unpublishing form", err)
+    } catch  {
+      console.error("Error unpublishing form")
     } finally {
       setIsPublishing(false)
     }
@@ -277,8 +277,8 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
           title: defaultTitle || "Untitled Question",
         }),
       })
-    } catch (error) {
-      console.error("Failed to persist question", error)
+    } catch  {
+      console.error("Failed to persist question")
     }
   }
 
@@ -316,8 +316,8 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(finalPayload),
         })
-      } catch (err) {
-        console.error("Failed to persist question update", err)
+      } catch  {
+        console.error("Failed to persist question update")
       }
     }, 400)
   }
@@ -330,8 +330,8 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
 
     try {
       await fetch(`/api/questions/${id}`, { method: "DELETE" })
-    } catch (error) {
-      console.error("Failed to delete question", error)
+    } catch  {
+      console.error("Failed to delete question")
     }
   }
 
@@ -355,7 +355,7 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
             formId: form.id,
             orderedIds: reordered.map((q) => q.id),
           }),
-        }).catch((error) => console.error("Failed to reorder questions", error))
+        }).catch(() => console.error("Failed to reorder questions"))
 
         return reordered
       })
@@ -708,8 +708,8 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
                       setQuestions((prev) => prev.map((q) => (q.id === tempId ? saved : q)))
                       setSelectedQuestionId(saved.id)
                     }
-                  } catch (err) {
-                    console.error("Error creating suggested question", err)
+                  } catch  {
+                    console.error("Error creating suggested question")
                   }
                 }}
               />

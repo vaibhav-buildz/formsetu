@@ -65,13 +65,9 @@ export default async function ResponsesPage({
     .eq("form_id", form.id)
     .order("submitted_at", { ascending: false })
 
-  console.log("RESPONSES PAGE QUERY DEBUG:", {
-    formId: form.id,
-    userId: user.id,
-    responsesCount: responses?.length ?? 0,
-    responses,
-    error: responsesError,
-  })
+  if (responsesError) {
+    return <p role="alert" className="p-8 text-destructive">Unable to load responses. Please try again.</p>
+  }
 
 
 
