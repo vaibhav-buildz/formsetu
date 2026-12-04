@@ -10,24 +10,38 @@ interface VoiceInputButtonProps {
   currentValue?: string
 }
 
+interface SpeechRecognitionInstance {
+  continuous: boolean
+  interimResults: boolean
+  lang: string
+  onstart: (() => void) | null
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
+  onerror: (() => void) | null
+  onend: (() => void) | null
+  start(): void
+  stop(): void
+}
+type SpeechWindow = Window & {
+  SpeechRecognition?: new () => SpeechRecognitionInstance
+  webkitSpeechRecognition?: new () => SpeechRecognitionInstance
+}
+const subscribeSupport = () => () => {}
+const getSupport = () => Boolean((window as SpeechWindow).SpeechRecognition || (window as SpeechWindow).webkitSpeechRecognition)
+const getServerSupport = () => false
+
 export function VoiceInputButton({ onTranscript, disabled, currentValue = "" }: VoiceInputButtonProps) {
   const [isListening, setIsListening] = React.useState(false)
-  const [isSupported, setIsSupported] = React.useState(true)
-  const recognitionRef = React.useRef<any>(null)
+  const isSupported = React.useSyncExternalStore(subscribeSupport, getSupport, getServerSupport)
+  const recognitionRef = React.useRef<SpeechRecognitionInstance | null>(null)
 
   React.useEffect(() => {
-    if (typeof window === "undefined") return
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-    if (!SpeechRecognition) {
-      setIsSupported(false)
-    }
+    return () => recognitionRef.current?.stop()
   }, [])
 
   const startListening = () => {
     if (disabled || !isSupported) return
     const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+      (window as SpeechWindow).SpeechRecognition || (window as SpeechWindow).webkitSpeechRecognition
     if (!SpeechRecognition) return
 
     try {
@@ -40,7 +54,7 @@ export function VoiceInputButton({ onTranscript, disabled, currentValue = "" }: 
         setIsListening(true)
       }
 
-      recognition.onresult = (event: any) => {
+      recognition.onresult = (event) => {
         const transcript = event.results[0]?.[0]?.transcript
         if (transcript) {
           const updated = currentValue ? `${currentValue.trim()} ${transcript}` : transcript
@@ -48,8 +62,8 @@ export function VoiceInputButton({ onTranscript, disabled, currentValue = "" }: 
         }
       }
 
-      recognition.onerror = (e: any) => {
-        console.warn("Speech recognition error:", e)
+      recognition.onerror = () => {
+        console.warn("Speech recognition failed")
         setIsListening(false)
       }
 
