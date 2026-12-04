@@ -113,12 +113,12 @@ function FileUploadField({ formId, question, field }: FileUploadFieldProps) {
     try {
       const timestamp = Date.now()
       const sanitizedName = file.name.replace(/[^a-zA-Z0-9.-]/g, "_")
-      const storagePath = `${formId}/${timestamp}-${sanitizedName}`
+      const storagePath = `${formId}/${timestamp}-${crypto.randomUUID()}-${sanitizedName}`
 
       const supabase = createClient()
       const { error: uploadErr } = await supabase.storage
         .from("response-files")
-        .upload(storagePath, file, { cacheControl: "3600", upsert: true })
+        .upload(storagePath, file, { cacheControl: "3600", upsert: false })
 
       if (uploadErr) {
         throw new Error(uploadErr.message || "Upload failed")
