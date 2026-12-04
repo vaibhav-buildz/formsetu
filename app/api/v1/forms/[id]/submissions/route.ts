@@ -1,3 +1,5 @@
+import { dispatchWebhook } from "@/lib/webhook"
+import { validateSubmissionAnswers } from "@/lib/form-validation"
 import { NextRequest, NextResponse } from "next/server"
 import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
 import { evaluateSpamScoreWithAI } from "@/lib/ai"
@@ -87,12 +89,17 @@ export async function POST(
     const body = await req.json()
     const { answers, respondent_email } = body
 
-    if (!answers || typeof answers !== "object") {
+    if (!answers || typeof answers !== "object" || Array.isArray(answers) || (respondent_email !== undefined && typeof respondent_email !== "string")) {
       return NextResponse.json(
         { error: "Invalid payload. 'answers' object is required." },
         { status: 400 }
       )
     }
+
+    const { data: questions, error: questionError } = await supabaseAdmin.from("questions").select("id,type,title,required,position,options,settings,rules").eq("form_id", formId)
+    if (questionError || !questions) return NextResponse.json({ error: "Unable to validate response" }, { status: 503 })
+    const answerError = validateSubmissionAnswers(questions, answers)
+    if (answerError) return NextResponse.json({ error: answerError }, { status: 400 })
 
     // Evaluate AI spam
     let isSpam = false
@@ -104,47 +111,23 @@ export async function POST(
     } catch {}
 
     // Insert response
-    const { data: newResponse, error } = await supabaseAdmin
-      .from("responses")
-      .insert({
-        form_id: formId,
-        respondent_email: respondent_email || null,
-        answers,
-        metadata: {
-          is_spam: isSpam,
-          spam_reason: spamReason,
-          source: "developer_api_v1",
-          approval_status: "pending",
-        },
-      })
-      .select()
-      .single()
-
-    if (error) {
-      return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
+    const { data: newResponse, error } = await supabaseAdmin.rpc("formsetu_insert_response", {
+      p_row: { form_id: formId, respondent_email: respondent_email || null, answers,
+        metadata: { is_spam: isSpam, spam_reason: spamReason, source: "developer_api_v1", approval_status: "pending" } },
+      p_key: req.headers.get("idempotency-key"),
+    })
+    if (error || !newResponse) {
+      return NextResponse.json({ error: "Unable to save response" }, { status: error?.code === "P0001" ? 403 : error?.code === "23505" ? 409 : error?.code === "22023" ? 400 : 503 })
     }
 
     // Trigger Outgoing Webhooks if configured
-    if (authResult.form.settings?.webhookUrl) {
+    if (!newResponse._replayed && authResult.form.settings?.webhookUrl) {
       try {
-        fetch(authResult.form.settings.webhookUrl, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(authResult.form.settings.webhookSecret
-              ? { "X-FormSetu-Webhook-Secret": authResult.form.settings.webhookSecret }
-              : {}),
-          },
-          body: JSON.stringify({
-            event: "form_response.submitted",
-            form_id: formId,
-            response_id: newResponse.id,
-            respondent_email: respondent_email || null,
-            answers,
-            metadata: newResponse.metadata,
-            submitted_at: newResponse.submitted_at,
-          }),
-        }).catch(() => console.warn("Webhook dispatch failed"))
+        await dispatchWebhook(authResult.form.settings.webhookUrl, {
+          event: "form_response.submitted", form_id: formId, response_id: newResponse.id,
+          respondent_email: respondent_email || null, answers, metadata: newResponse.metadata,
+          submitted_at: newResponse.submitted_at,
+        }, authResult.form.settings.webhookSecret)
       } catch {
         console.warn("Request operation failed")
       }

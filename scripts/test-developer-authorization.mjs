@@ -1,3 +1,4 @@
+import { validateSubmissionAnswers } from '../lib/form-validation.ts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
@@ -20,6 +21,8 @@ function load(path, records) {
   } }
   const exports = {}
   const imports = {
+    '@/lib/form-validation': { validateSubmissionAnswers },
+    '@/lib/webhook': { dispatchWebhook: () => { throw Error('Unauthorized webhook') } },
     'next/server': { NextResponse: { json: Response.json } },
     '@supabase/supabase-js': { createClient: () => client },
     nanoid: { nanoid: () => 'fixture' }, zod: { z },
