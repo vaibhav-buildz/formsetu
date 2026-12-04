@@ -1,5 +1,7 @@
 "use client"
 
+import { csvCell } from "@/lib/csv"
+
 import type { ResponseMetadata } from "@/types/forms"
 import type { ResponseSummaryResult } from "@/lib/ai"
 import * as React from "react"
@@ -222,39 +224,21 @@ export function ResponsesView({ form, questions, responses }: ResponsesViewProps
     if (!responses || responses.length === 0) return
 
     const headers = [
-      "Submitted At",
-      ...(hasRespondentEmail ? ["Respondent Email"] : []),
-      ...(hasVerificationMethod ? ["Verification Method"] : []),
-      "Spam Score",
-      "Is Flagged",
-      ...printableQuestions.map(
-        (q) => `"${(q.title || "Untitled Question").replace(/"/g, '""')}"`
-      ),
-    ]
-
-    const rows = responses.map((resp) => {
-      const dateStr = resp.submitted_at || resp.created_at
-      const submittedAt = dateStr ? new Date(dateStr).toLocaleString("en-IN") : "-"
-      const emailCol = hasRespondentEmail
-        ? [`"${(resp.respondent_email || "").replace(/"/g, '""')}"`]
-        : []
-      const verifCol = hasVerificationMethod
-        ? [`"${(resp.verification_method || "").replace(/"/g, '""')}"`]
-        : []
-      const spamScore = resp.metadata?.spamScore ?? "-"
-      const isFlagged = resp.metadata?.isFlaggedSpam ? "Yes" : "No"
-
-      const answers = printableQuestions.map((q) => {
-        const val = resp.answers?.[q.id]
-        let formatted = ""
-        if (Array.isArray(val)) {
-          formatted = val.join(", ")
-        } else if (val !== undefined && val !== null) {
-          formatted = String(val)
-        }
-        return `"${formatted.replace(/"/g, '""')}"`
+      "Submitted At", ...(hasRespondentEmail ? ["Respondent Email"] : []),
+      ...(hasVerificationMethod ? ["Verification Method"] : []), "Spam Score", "Is Flagged",
+      ...printableQuestions.map(q => q.title || "Untitled Question"),
+    ].map(csvCell)
+    const rows = responses.map(resp => {
+      const date = resp.submitted_at || resp.created_at
+      const answers = printableQuestions.map(q => {
+        const value = resp.answers?.[q.id]
+        return Array.isArray(value) ? value.join(", ") : value ?? ""
       })
-      return [`"${submittedAt}"`, ...emailCol, ...verifCol, spamScore, isFlagged, ...answers].join(",")
+      return [date ? new Date(date).toLocaleString("en-IN") : "-",
+        ...(hasRespondentEmail ? [resp.respondent_email || ""] : []),
+        ...(hasVerificationMethod ? [resp.verification_method || ""] : []),
+        resp.metadata?.spamScore ?? "-", resp.metadata?.isFlaggedSpam ? "Yes" : "No", ...answers,
+      ].map(csvCell).join(",")
     })
 
     const csvContent = [headers.join(","), ...rows].join("\n")
