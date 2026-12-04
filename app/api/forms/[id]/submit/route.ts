@@ -137,7 +137,7 @@ export async function POST(
 
       const validVerification = verifications?.find((v) => {
         const expTime = new Date(v.expires_at).getTime()
-        return v.verified && (!isNaN(expTime) && expTime >= now - 60 * 60 * 1000)
+        return v.verified && (!isNaN(expTime) && expTime >= now)
       })
 
       if (verifError || !validVerification) {
@@ -145,6 +145,9 @@ export async function POST(
           { error: "Email verification required before submission" },
           { status: 403 }
         )
+      }
+      if (!verifyFormAccess(form.id, `otp:${cleanEmail}:${validVerification.id}`, cookieStore.get(`form-otp-${form.id}`)?.value)) {
+        return NextResponse.json({ error: "Email verification required in this browser" }, { status: 403 })
       }
 
       verifiedRespondentEmail = cleanEmail
@@ -360,7 +363,7 @@ export async function POST(
 
     // Send confirmation email to respondent if verified email is present
     const targetRespondentEmail = verifiedRespondentEmail || (typeof respondent_email === "string" ? respondent_email.trim() : null)
-    if (targetRespondentEmail) {
+    if (targetRespondentEmail && process.env.RESEND_API_KEY) {
       try {
         const { data: formQuestions } = await supabase
           .from("questions")
@@ -469,7 +472,7 @@ export async function POST(
             answers,
             metadata,
           }),
-        }).catch((wErr) => console.warn("Webhook dispatch error:", wErr))
+        }).catch(() => console.warn("Webhook dispatch error:"))
       } catch {
         console.warn("Request operation failed")
       }

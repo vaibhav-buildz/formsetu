@@ -3,6 +3,7 @@ import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { resend } from "@/lib/email/resend"
+import { otpVerifier } from "@/lib/otp"
 
 const emailSchema = z.string().email("Invalid email address")
 
@@ -47,6 +48,10 @@ export async function POST(
     }
 
     const email = emailResult.data.trim().toLowerCase()
+    if (!process.env.RESEND_API_KEY) return NextResponse.json({ error: "Email delivery is not configured" }, { status: 503 })
+    const { data: allowed, error: rateError } = await supabase.rpc("formsetu_take_rate_limit", { p_key: otpVerifier(form.id, email, "issuance"), p_limit: 3, p_seconds: 600 })
+    if (rateError) return NextResponse.json({ error: "Verification temporarily unavailable" }, { status: 503 })
+    if (!allowed) return NextResponse.json({ error: "Please wait before requesting another code" }, { status: 429 })
 
     // Generate 6-digit numeric OTP code
     const code = randomInt(100000, 1000000).toString()
@@ -71,7 +76,7 @@ export async function POST(
         {
           form_id: form.id,
           email,
-          otp: code,
+          otp: otpVerifier(form.id, email, code),
           verified: false,
           expires_at: expiresAt,
         },

@@ -35,6 +35,13 @@ try {
     assert.equal((await owner.client.auth.getUser()).data.user.id, owner.id)
     assert.equal((await other.client.auth.getUser()).data.user.id, other.id)
   })
+  await check('verification rate limits are atomic and inaccessible to respondents', async () => {
+    const p_key = randomUUID()
+    const attempts = await Promise.all(Array.from({ length: 10 }, () => admin.rpc('formsetu_take_rate_limit', { p_key, p_limit: 3, p_seconds: 60 })))
+    assert.equal(attempts.filter(result => result.data === true).length, 3)
+    assert.ok((await owner.client.rpc('formsetu_take_rate_limit', { p_key, p_limit: 1000, p_seconds: 1 })).error)
+    await admin.from('formsetu_rate_limits').delete().eq('key', p_key)
+  })
   await check('form and questions creation rolls back together on invalid child data', async () => {
     const slug = randomUUID()
     const failed = await owner.client.rpc('formsetu_create_form', {
