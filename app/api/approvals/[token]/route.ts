@@ -7,6 +7,16 @@ export async function GET(
   request: Request,
   props: { params: Promise<{ token: string }> }
 ) {
+  const { token } = await props.params
+  const payload = verifyApprovalToken(token)
+  if (!payload) return new Response("Invalid or Expired Approval Link", { status: 400 })
+  return new Response('<!doctype html><html><body><form method="post"><p>Confirm the approval decision in this link.</p><button type="submit">Confirm decision</button></form></body></html>', { headers: { "Content-Type": "text/html", "Referrer-Policy": "no-referrer" } })
+}
+
+export async function POST(
+  request: Request,
+  props: { params: Promise<{ token: string }> }
+) {
   try {
     const { token } = await props.params
     const { searchParams } = new URL(request.url)
@@ -23,7 +33,8 @@ export async function GET(
       )
     }
 
-    const action = actionParam || payload.action
+    if (actionParam && actionParam !== payload.action) return new Response("Invalid action", { status: 400 })
+    const action = payload.action
 
     const admin = createSupabaseAdminClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -53,6 +64,9 @@ export async function GET(
       .single()
 
     const metadata = response.metadata || {}
+    if (response.form_id !== payload.formId || metadata.approvals?.currentStage !== payload.stage || metadata.approvals?.status !== "pending") {
+      return new Response("This approval is no longer pending", { status: 409 })
+    }
     const workflow = form?.settings?.approvalWorkflow
     const stages = workflow?.stages || []
 

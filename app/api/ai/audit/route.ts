@@ -21,6 +21,7 @@ export async function POST(request: Request) {
 
     return NextResponse.json(audit)
   } catch (error: any) {
+    if (error instanceof SyntaxError) return NextResponse.json({ error: "Invalid JSON" }, { status: 400 })
     console.error("AI Audit error:", error)
     return NextResponse.json(
       { error: error?.message || "Failed to audit form" },

@@ -12,7 +12,8 @@ const supabaseAdmin = createSupabaseAdminClient(
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
-    let email = searchParams.get("email")?.trim().toLowerCase()
+    const requestedEmail = searchParams.get("email")?.trim().toLowerCase()
+    let email: string | undefined
 
     // Also check authenticated user session if email not provided
     if (!email) {
@@ -45,12 +46,15 @@ export async function GET(req: NextRequest) {
 
     if (!email) {
       return NextResponse.json(
-        { error: "Email address is required to look up your submissions." },
-        { status: 400 }
+        { error: "Authentication required to look up your submissions." },
+        { status: 401 }
       )
     }
 
-    // Query responses where respondent_email = email
+    if (requestedEmail && requestedEmail !== email) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    }
+    // Query only the authenticated respondent's records.
     const { data: responses, error } = await supabaseAdmin
       .from("responses")
       .select(`
@@ -84,9 +88,9 @@ export async function GET(req: NextRequest) {
         formTitle: formInfo?.title || "Untitled Form",
         formSlug: formInfo?.slug,
         createdAt: r.submitted_at,
-        status: metadata.approval_status || "submitted",
+        status: metadata.approvals?.status || metadata.approval_status || "submitted",
         certificateUrl: metadata.certificate_url || null,
-        personaReport: metadata.persona_report || null,
+        personaReport: metadata.personaReport || metadata.persona_report || null,
         answersCount: Object.keys(r.answers || {}).length,
       }
     })

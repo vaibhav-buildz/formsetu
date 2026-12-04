@@ -139,7 +139,7 @@ export default async function PublicFormPage({
 
   return (
     <PublicFormFill
-      form={form}
+      form={{ ...form, settings: { ...form.settings, password_hash: form.settings?.password_hash ? "protected" : null, developer_api_key: undefined, api_key: undefined } }}
       questions={questions || []}
       initialResponseCount={initialResponseCount}
     />

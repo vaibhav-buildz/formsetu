@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
 import { summarizeResponsesWithAI } from "@/lib/ai"
+import { createAuthenticatedClient } from "@/lib/server-auth"
 
 export async function GET(
   request: Request,
@@ -8,6 +9,11 @@ export async function GET(
 ) {
   try {
     const { id: formId } = await props.params
+    const client = await createAuthenticatedClient()
+    const { data: { user } } = await client.auth.getUser()
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    const { data: owned } = await client.from("forms").select("user_id").eq("id", formId).maybeSingle()
+    if (!owned || owned.user_id !== user.id) return NextResponse.json({ error: "Forbidden" }, { status: 403 })
 
     const admin = createSupabaseAdminClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,

@@ -11,7 +11,7 @@ export async function POST(
     const { eventType, questionId } = body
 
     if (!eventType || !questionId) {
-      return NextResponse.json({ ok: true })
+      return NextResponse.json({ error: "Event type and question are required" }, { status: 400 })
     }
 
     const admin = createSupabaseAdminClient(

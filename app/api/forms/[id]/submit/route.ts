@@ -10,6 +10,7 @@ import {
 import { evaluateSpamScoreWithAI, generatePersonaReportWithAI } from "@/lib/ai"
 import { generateCertificatePdf } from "@/lib/certificate"
 import { createApprovalToken } from "@/lib/approval-token"
+import { verifyFormAccess } from "@/lib/form-access"
 import { formatDateTimeDDMMYYYY } from "@/lib/utils"
 
 
@@ -65,6 +66,13 @@ export async function POST(
       )
     }
 
+    if (form.settings?.expires_at && new Date(form.settings.expires_at).getTime() <= Date.now()) {
+      return NextResponse.json({ error: "This form has expired" }, { status: 403 })
+    }
+
+    if (form.settings?.password_hash && !verifyFormAccess(form.id, form.settings.password_hash, cookieStore.get(`form-access-${form.id}`)?.value)) {
+      return NextResponse.json({ error: "Password verification required" }, { status: 403 })
+    }
     // Check response limit enforcement
     if (form.settings?.response_limit) {
       const limit = parseInt(form.settings.response_limit, 10)
@@ -93,7 +101,6 @@ export async function POST(
 
 
     const body = await req.json()
-    console.log("INCOMING SUBMIT BODY:", JSON.stringify(body, null, 2))
     const { answers, respondent_email } = body
 
     if (!answers || typeof answers !== "object") {
@@ -238,7 +245,6 @@ export async function POST(
       )
     }
 
-    console.log("SUCCESSFULLY INSERTED RESPONSE:", response)
 
     // Insert corresponding rows into file_uploads table for file_upload questions
     if (response?.id) {
@@ -594,6 +600,7 @@ export async function POST(
 
 
   } catch (error: any) {
+    if (error instanceof SyntaxError) return NextResponse.json({ error: "Invalid JSON" }, { status: 400 })
     console.error("Server error submitting form:", error)
     return NextResponse.json({ error: error.message }, { status: 500 })
   }

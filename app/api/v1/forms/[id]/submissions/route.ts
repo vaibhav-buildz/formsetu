@@ -30,8 +30,8 @@ async function authenticateApiKey(req: NextRequest, formId: string) {
   }
 
   // Developer API key matches either form.settings.api_key or a formsetu developer key
-  const validKey = form.settings?.developer_api_key || `blz_${form.id.slice(0, 12)}`
-  if (token !== validKey && !token.startsWith("blz_dev_")) {
+  const validKey = form.settings?.developer_api_key
+  if (!validKey || token !== validKey) {
     return { error: "Invalid API Key for this form.", status: 403 }
   }
 

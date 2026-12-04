@@ -1032,7 +1032,6 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
     }
 
     try {
-      console.log("POSTing payload to:", `/api/forms/${form.slug || form.id}/submit`, payload)
       const res = await fetch(`/api/forms/${form.slug || form.id}/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1237,7 +1236,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
           </div>
           <div className="flex items-center gap-2">
             <Select value={language} onValueChange={(val: any) => setLanguage(val)}>
-              <SelectTrigger className="h-8 text-xs bg-card border-border w-[140px] gap-1.5 shadow-sm">
+              <SelectTrigger aria-label="Form language" className="h-8 text-xs bg-card border-border w-[140px] gap-1.5 shadow-sm">
                 <Globe className="w-3.5 h-3.5 text-muted-foreground" />
                 <SelectValue placeholder="Language" />
               </SelectTrigger>

@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr"
 import { cookies } from "next/headers"
 import { NextResponse } from "next/server"
+import { formAccessProof } from "@/lib/form-access"
 import bcrypt from "bcryptjs"
 
 export async function POST(
@@ -34,7 +35,7 @@ export async function POST(
 
     let formQuery = supabase
       .from("forms")
-      .select("settings, status")
+      .select("id, settings, status")
       .eq("status", "published")
 
     if (isUuid) {
@@ -75,7 +76,11 @@ export async function POST(
       )
     }
 
-    return NextResponse.json({ success: true })
+    const response = NextResponse.json({ success: true })
+    response.cookies.set(`form-access-${form.id}`, formAccessProof(form.id, hash), {
+      httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 1800,
+    })
+    return response
   } catch (error: any) {
     console.error("Error verifying form password:", error)
     return NextResponse.json({ error: error.message }, { status: 500 })
