@@ -119,9 +119,10 @@ export default function SignupPage() {
     setLoading(true)
 
     try {
-      const { error: authError } = await supabase.auth.signUp({
+      const { data: authData, error: authError } = await supabase.auth.signUp({
         email: data.email,
         password: data.password,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
       })
 
       if (authError) {
@@ -129,12 +130,12 @@ export default function SignupPage() {
         return
       }
 
-      // TODO: [TEMPORARY] Email verification has been disabled in Supabase for testing.
-      // We automatically redirect to the dashboard. Re-enable email confirmation before production
-      // and revert this back to showing the "Check your email" message.
+      if (!authData.session) {
+        setSuccessMessage("Check your email to confirm your account")
+        return
+      }
       router.push("/dashboard")
-      // setSuccessMessage("Check your email to confirm your account")
-      // form.reset()
+      router.refresh()
     } catch (caughtError) {
     const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setError(err?.message || "An unexpected error occurred.")
