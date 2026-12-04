@@ -136,6 +136,20 @@ try {
     assert.deepEqual((await admin.from('forms').select('id').eq('id', created.data.id)).data, [])
     assert.equal((await other.client.auth.getUser()).data.user.id, other.id)
   })
+  await check('simultaneous booking attempts have one winner and retry remains idempotent', async () => {
+    const created = await owner.client.from('forms').insert({ user_id: owner.id, slug: randomUUID(), status: 'published' }).select().single()
+    assert.equal(created.error, null)
+    const question = await owner.client.from('questions').insert({ form_id: created.data.id, type: 'slot_booking', title: 'Appointment' }).select().single()
+    assert.equal(question.error, null)
+    const p_row = { form_id: created.data.id, answers: { [question.data.id]: '2027-01-01 10:00' }, metadata: {} }
+    const keys = Array.from({ length: 8 }, () => randomUUID())
+    const attempts = await Promise.all(keys.map(p_key => admin.rpc('formsetu_insert_response', { p_row, p_key })))
+    assert.equal(attempts.filter(result => !result.error).length, 1)
+    assert.ok(attempts.filter(result => result.error).every(result => result.error.code === '23505'))
+    const winner = attempts.findIndex(result => !result.error)
+    assert.equal((await admin.rpc('formsetu_insert_response', { p_row, p_key: keys[winner] })).data._replayed, true)
+    assert.equal((await owner.client.from('forms').delete().eq('id', created.data.id)).error, null)
+  })
 } catch (error) {
   results.push({ name: 'Integration setup', status: 'FAIL', reason: error.message.slice(0, 400) })
   process.exitCode = 1
