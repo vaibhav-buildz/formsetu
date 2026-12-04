@@ -220,7 +220,8 @@ export default function ProfilePage() {
           data: { avatar_url: publicUrl },
         })
       }
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setAvatarError(err?.message || "Failed to upload avatar.")
     } finally {
       setUploadingAvatar(false)
@@ -248,7 +249,8 @@ export default function ProfilePage() {
 
       setProfileMsg({ type: "success", text: "Profile information saved successfully." })
       setTimeout(() => setProfileMsg(null), 3000)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setProfileMsg({ type: "error", text: err?.message || "Failed to save profile." })
     } finally {
       setSavingProfile(false)
@@ -294,7 +296,8 @@ export default function ProfilePage() {
       if (publicUrlData?.publicUrl) {
         orgForm.setValue("logo_url", publicUrlData.publicUrl)
       }
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setLogoError(err?.message || "Failed to upload logo image.")
     } finally {
       setUploadingLogo(false)
@@ -337,7 +340,8 @@ export default function ProfilePage() {
 
       setOrgMsg({ type: "success", text: "Organisation branding saved successfully." })
       setTimeout(() => setOrgMsg(null), 3000)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setOrgMsg({ type: "error", text: err?.message || "An error occurred saving org profile." })
     } finally {
       setSavingOrg(false)
@@ -389,7 +393,8 @@ export default function ProfilePage() {
       setNewPassword("")
       setConfirmPassword("")
       setTimeout(() => setPasswordMsg(null), 3000)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setPasswordMsg({ type: "error", text: err?.message || "Failed to update password." })
     } finally {
       setUpdatingPassword(false)
@@ -417,7 +422,8 @@ export default function ProfilePage() {
         text: `Email notifications ${checked ? "enabled" : "disabled"}.`,
       })
       setTimeout(() => setNotificationMsg(null), 3000)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setNotificationMsg({ type: "error", text: err?.message || "Failed to update preference." })
     } finally {
       setUpdatingNotifications(false)
@@ -453,7 +459,8 @@ export default function ProfilePage() {
       // Success -> sign out and redirect to login
       await supabase.auth.signOut().catch(() => {})
       router.push("/login")
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setDeleteError(err?.message || "An unexpected error occurred during account deletion.")
       setDeletingAccount(false)
     }

@@ -41,7 +41,7 @@ export async function PATCH(
 
   try {
     const body = await req.json()
-    console.log("[API PATCH /api/forms/[id]] Incoming request body:", JSON.stringify(body))
+
 
     // Verify form belongs to user and get existing settings
     const { data: existingForm, error: fetchError } = await supabase
@@ -67,13 +67,13 @@ export async function PATCH(
     const isPublished = existingForm.status === "published"
     const isUpdatingSettings = body.settings && typeof body.settings === "object"
 
-    console.log("[API PATCH /api/forms/[id]] Slug regen check:", { isPublished, isUpdatingSettings, regenerate_slug: body.regenerate_slug, settingsRegenSlug: body.settings?.regenerate_slug })
+
 
     // Automatic slug regeneration whenever settings are updated on an already-published form
     if (body.regenerate_slug || body.settings?.regenerate_slug || (isPublished && isUpdatingSettings)) {
       const { nanoid } = await import("nanoid")
       const newSlug = nanoid(10)
-      console.log("[API PATCH /api/forms/[id]] Regenerating slug to:", newSlug)
+
       updateData.slug = newSlug
     }
 
@@ -95,7 +95,7 @@ export async function PATCH(
       }
 
       updateData.settings = mergedSettings
-      console.log("[API PATCH /api/forms/[id]] Writing mergedSettings to Supabase:", mergedSettings)
+
     }
 
     // Use admin client when slug is being updated (RLS may block slug column updates via anon client)
@@ -114,22 +114,18 @@ export async function PATCH(
       .select()
       .single()
 
-    console.log("[API PATCH /api/forms/[id]] Supabase update result:", {
-      updatedSlug: updatedForm?.slug,
-      updatedFormSettings: updatedForm?.settings,
-      updateError: updateError?.message || null,
-      usedAdminClient: !!updateData.slug,
-    })
+
 
     if (updateError) {
-      console.error("Error updating form:", updateError)
+      console.error("Request operation failed")
       return NextResponse.json({ error: updateError.message }, { status: 500 })
     }
 
     return NextResponse.json(updatedForm)
-  } catch (error: any) {
-    console.error("Server error updating form:", error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  } catch (caughtError) {
+    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    console.error("Request operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }
 
@@ -190,14 +186,15 @@ export async function DELETE(
       .eq("id", id)
 
     if (deleteError) {
-      console.error("Error deleting form:", deleteError)
+      console.error("Request operation failed")
       return NextResponse.json({ error: deleteError.message }, { status: 500 })
     }
 
     return NextResponse.json({ success: true })
-  } catch (error: any) {
-    console.error("Server error deleting form:", error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  } catch (caughtError) {
+    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    console.error("Request operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }
 

@@ -78,7 +78,7 @@ export async function POST(
       .single()
 
     if (createError || !newForm) {
-      console.error("Error creating duplicate form:", createError)
+      console.error("Request operation failed")
       return NextResponse.json(
         { error: createError?.message || "Failed to create duplicate form" },
         { status: 500 }
@@ -88,7 +88,7 @@ export async function POST(
     // 4. Duplicate questions
     if (questions && questions.length > 0) {
       const idMap = new Map<string, string>()
-      
+
       // First pass: generate new IDs and build the map
       questions.forEach((q) => {
         idMap.set(q.id, crypto.randomUUID())
@@ -120,13 +120,14 @@ export async function POST(
         .insert(newQuestions)
 
       if (insertQuestionsError) {
-        console.error("Error duplicating questions:", insertQuestionsError)
+        console.error("Request operation failed")
       }
     }
 
     return NextResponse.json({ success: true, newFormId: newForm.id })
-  } catch (error: any) {
-    console.error("Server error duplicating form:", error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  } catch (caughtError) {
+    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    console.error("Request operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }

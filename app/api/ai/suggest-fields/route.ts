@@ -12,9 +12,10 @@ export async function POST(request: Request) {
     )
 
     return NextResponse.json({ suggestions })
-  } catch (error: any) {
+  } catch (caughtError) {
+    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
     if (error instanceof SyntaxError) return NextResponse.json({ error: "Invalid JSON" }, { status: 400 })
-    console.error("AI Suggest Fields error:", error)
+    console.error("Request operation failed")
     return NextResponse.json({ suggestions: [] })
   }
 }

@@ -53,11 +53,12 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `Invitation successfully sent to ${email} as ${memberRole}`,
+      message: `Local workspace entry prepared for ${email} as ${memberRole}. Email delivery is unavailable.`,
       member: inviteRecord,
     })
-  } catch (err: any) {
-    console.error("Workspace invite error:", err)
-    return NextResponse.json({ error: err.message || "Failed to invite member" }, { status: 500 })
+  } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    console.error("Request operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }

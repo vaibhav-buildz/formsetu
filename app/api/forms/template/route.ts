@@ -73,12 +73,13 @@ export async function POST(req: NextRequest) {
         .insert(formattedQuestions)
 
       if (questionsError) {
-        console.warn("Questions insert error:", questionsError)
+        console.warn("Request operation failed")
       }
     }
 
     return NextResponse.json({ formId: form.id, slug: form.slug })
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
+  } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }

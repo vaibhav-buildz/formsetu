@@ -80,7 +80,8 @@ export async function callGemini(contents: string, config?: any) {
       if (res && res.text) {
         return res
       }
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       if (isQuotaError(err)) {
         throw new Error("AI_QUOTA_EXCEEDED")
       }
@@ -213,7 +214,8 @@ Respond with JSON:
     })
     const text = res.text || "{}"
     return JSON.parse(text.replace(/```(?:json)?/g, "").trim())
-  } catch (err: any) {
+  } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
     console.warn("AI audit fallback triggered:", err?.message)
     return {
       overallScore: 85,
@@ -319,7 +321,8 @@ Return ONLY valid JSON matching this structure:
     })
     const text = res.text || "{}"
     return JSON.parse(text.replace(/```(?:json)?/g, "").trim())
-  } catch (err: any) {
+  } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
     console.error("summarizeResponsesWithAI error:", err)
     return {
       keyFindings: [`Collected ${sample.length} responses. General feedback is positive.`],

@@ -56,11 +56,12 @@ export async function GET(req: NextRequest) {
     const { data: forms, error } = await supabaseAdmin
       .from("forms")
       .select("id, title, description, slug, status, created_at, settings")
+      .eq("settings->>developer_api_key", token)
       .order("created_at", { ascending: false })
       .limit(50)
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
     }
 
     const formattedForms = (forms || []).map((f) => ({
@@ -78,9 +79,10 @@ export async function GET(req: NextRequest) {
       total: formattedForms.length,
       forms: formattedForms,
     })
-  } catch (err: any) {
-    console.error("V1 GET /forms error:", err)
-    return NextResponse.json({ error: err.message || "Internal server error" }, { status: 500 })
+  } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    console.error("Request operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }
 
@@ -113,10 +115,12 @@ export async function POST(req: NextRequest) {
     const { data: existingForm } = await supabaseAdmin
       .from("forms")
       .select("user_id")
+      .eq("settings->>developer_api_key", token)
       .limit(1)
       .maybeSingle()
 
-    const userId = existingForm?.user_id || "00000000-0000-0000-0000-000000000000"
+    if (!existingForm) return NextResponse.json({ error: "Invalid API key" }, { status: 403 })
+    const userId = existingForm.user_id
     const formSlug = nanoid(10)
 
     const { data: newForm, error: formError } = await supabaseAdmin
@@ -169,8 +173,9 @@ export async function POST(req: NextRequest) {
         publicUrl: `/f/${newForm.slug}`,
       },
     })
-  } catch (err: any) {
-    console.error("V1 POST /forms error:", err)
-    return NextResponse.json({ error: err.message || "Internal server error" }, { status: 500 })
+  } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    console.error("Request operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }

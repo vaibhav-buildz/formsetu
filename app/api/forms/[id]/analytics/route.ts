@@ -49,8 +49,9 @@ export async function GET(
     })
 
     return NextResponse.json({ heatmap })
-  } catch (err: any) {
-    console.error("Fetch analytics error:", err)
-    return NextResponse.json({ error: err.message }, { status: 500 })
+  } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    console.error("Request operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }

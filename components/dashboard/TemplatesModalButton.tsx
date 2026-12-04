@@ -390,7 +390,8 @@ export function TemplatesModalButton() {
       }
       setOpen(false)
       router.push(`/dashboard/forms/${data.formId}/edit`)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setTemplateError(err.message || "Failed to create form")
       setCreatingId(null)
     }

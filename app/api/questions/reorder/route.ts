@@ -58,30 +58,13 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
 
-    // Update each question's position field based on orderedIds index
-    const updatePromises = orderedIds.map((id, index) =>
-      supabase
-        .from("questions")
-        .update({ position: index })
-        .eq("id", id)
-        .eq("form_id", formId)
-    )
-
-    const results = await Promise.all(updatePromises)
-    const hasError = results.some((r) => r.error)
-
-    if (hasError) {
-      const firstError = results.find((r) => r.error)?.error
-      console.error("Error reordering questions:", firstError)
-      return NextResponse.json(
-        { error: firstError?.message || "Failed to update positions" },
-        { status: 500 }
-      )
-    }
+    const { error } = await supabase.rpc("formsetu_reorder_questions", { p_form_id: formId, p_ids: orderedIds })
+    if (error) return NextResponse.json({ error: "Unable to reorder questions" }, { status: error.code === "22023" ? 400 : 503 })
 
     return NextResponse.json({ success: true })
-  } catch (error: any) {
-    console.error("Server error reordering questions:", error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  } catch (caughtError) {
+    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    console.error("Request operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }

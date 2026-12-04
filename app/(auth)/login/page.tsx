@@ -135,7 +135,8 @@ function LoginForm() {
 
       router.push(returnTo)
       router.refresh()
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       console.error("Unhandled login exception:", err)
       setError(err?.message || "An unexpected error occurred during login.")
     } finally {
@@ -261,7 +262,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <React.Suspense fallback={<div className="flex min-h-screen items-center justify-center">Loading...</div>}>
+    <React.Suspense fallback={<div className="flex min-h-screen items-center justify-center"><span>Loading...</span><noscript>Enable JavaScript to sign in securely.</noscript></div>}>
       <LoginForm />
     </React.Suspense>
   )

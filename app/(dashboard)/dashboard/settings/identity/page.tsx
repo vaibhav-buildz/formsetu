@@ -168,7 +168,8 @@ export default function IdentitySettingsPage() {
       if (publicUrlData?.publicUrl) {
         form.setValue("logo_url", publicUrlData.publicUrl)
       }
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       console.error("Logo upload exception:", err)
       setUploadError(err?.message || "Failed to upload logo image.")
     } finally {
@@ -219,7 +220,8 @@ export default function IdentitySettingsPage() {
       setTimeout(() => {
         setSuccessMessage(null)
       }, 3000)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       console.error("Save profile error:", err)
       setErrorMessage(err?.message || "An unexpected error occurred.")
     } finally {

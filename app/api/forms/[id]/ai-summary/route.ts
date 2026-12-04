@@ -47,10 +47,11 @@ export async function GET(
     const summary = await summarizeResponsesWithAI(form.title, answersList)
 
     return NextResponse.json({ summary })
-  } catch (err: any) {
-    console.error("AI Summary route error:", err)
+  } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    console.error("Request operation failed")
     return NextResponse.json(
-      { error: err?.message || "Failed to generate AI summary" },
+      { error: "Unable to complete request" },
       { status: 500 }
     )
   }

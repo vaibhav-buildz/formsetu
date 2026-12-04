@@ -41,7 +41,7 @@ export async function POST(
   )
 
   try {
-    console.log("API /api/forms/[id]/submit ROUTE REACHED for param id/slug:", id)
+
 
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
 
@@ -59,7 +59,7 @@ export async function POST(
     const { data: form, error: formError } = await formQuery.maybeSingle()
 
     if (formError || !form) {
-      console.error("Form error or not found in submit route:", formError)
+      console.error("Request operation failed")
       return NextResponse.json(
         { error: "Form not found or not published" },
         { status: 404 }
@@ -193,7 +193,7 @@ export async function POST(
       try {
         personaReport = await generatePersonaReportWithAI(form.settings.aiPersonaPrompt, answers, form.title || "Form")
       } catch (pErr) {
-        console.warn("Persona report generation skipped on error:", pErr)
+        console.warn("Request operation failed")
       }
     }
 
@@ -217,31 +217,13 @@ export async function POST(
       insertRow.verification_method = verificationMethod
     }
 
-    // Insert response into responses table using adminSupabase to bypass RLS for public submissions
-    let { data: response, error: insertError } = await adminSupabase
-      .from("responses")
-      .insert([insertRow])
-      .select()
-      .maybeSingle()
-
-
-    if (insertError && verificationMethod && insertError.message?.includes("verification_method")) {
-      console.warn("Retrying response insert without verification_method column...")
-      delete insertRow.verification_method
-      const fallbackResult = await adminSupabase
-        .from("responses")
-        .insert([insertRow])
-        .select()
-        .maybeSingle()
-      response = fallbackResult.data
-      insertError = fallbackResult.error
-    }
+    const { data: response, error: insertError } = await adminSupabase.rpc("formsetu_insert_response", { p_row: insertRow })
 
     if (insertError) {
-      console.error("Supabase insert error saving response:", insertError)
+      console.error("Request operation failed")
       return NextResponse.json(
-        { error: insertError.message },
-        { status: 500 }
+        { error: insertError.code === "P0001" ? "Form unavailable or response limit reached" : "Unable to save response" },
+        { status: insertError.code === "P0001" ? 403 : 503 }
       )
     }
 
@@ -277,7 +259,7 @@ export async function POST(
                 fileSize = matchingFile.metadata.size
               }
             } catch (err) {
-              console.error("Error fetching file size from storage:", err)
+              console.error("Request operation failed")
             }
 
             const { error: fileInsertError } = await adminSupabase
@@ -293,12 +275,12 @@ export async function POST(
               ])
 
             if (fileInsertError) {
-              console.error("Supabase insert error for file_uploads:", fileInsertError)
+              console.error("Request operation failed")
             }
           }
         }
       } catch (err) {
-        console.error("Error processing file_uploads on submit:", err)
+        console.error("Request operation failed")
       }
     }
 
@@ -322,10 +304,10 @@ export async function POST(
           if (userData?.user?.email) {
             ownerEmail = userData.user.email
           } else if (userError) {
-            console.error("Error fetching user email via getUserById:", userError)
+            console.error("Request operation failed")
           }
         } catch (adminErr) {
-          console.error("Exception fetching form owner user via admin:", adminErr)
+          console.error("Request operation failed")
         }
 
         // Fallback to org_profiles contact_email if getUserById didn't yield an email
@@ -340,7 +322,7 @@ export async function POST(
               ownerEmail = profile.contact_email
             }
           } catch (profErr) {
-            console.error("Error fetching profile contact_email fallback:", profErr)
+            console.error("Request operation failed")
           }
         }
 
@@ -391,13 +373,13 @@ export async function POST(
             subject: `New response to "${form.title || "Untitled Form"}"`,
             html,
           })
-          console.log("Email notification sent successfully:", emailResult)
+
         } else {
-          console.warn("Could not find owner email for form submission notification:", form.user_id)
+          console.warn("Request operation failed")
         }
       }
     } catch (emailErr) {
-      console.error("Failed to send response notification email:", emailErr)
+      console.error("Request operation failed")
     }
 
     // Send confirmation email to respondent if verified email is present
@@ -446,9 +428,9 @@ export async function POST(
           subject: `Your response to "${form.title || "Untitled Form"}" has been recorded`,
           html: respondentHtml,
         })
-        console.log("Respondent confirmation email sent successfully:", respEmailResult)
+
       } catch (respEmailErr) {
-        console.error("Failed to send respondent confirmation email:", respEmailErr)
+        console.error("Request operation failed")
       }
     }
 
@@ -489,7 +471,7 @@ export async function POST(
           }
         }
       } catch (certErr) {
-        console.error("Failed to generate/upload certificate PDF:", certErr)
+        console.error("Request operation failed")
       }
     }
 
@@ -513,7 +495,7 @@ export async function POST(
           }),
         }).catch((wErr) => console.warn("Webhook dispatch error:", wErr))
       } catch (wErr) {
-        console.warn("Webhook trigger error:", wErr)
+        console.warn("Request operation failed")
       }
     }
 
@@ -538,7 +520,7 @@ export async function POST(
         await adminSupabase.from("forms").update({ settings: updatedSettings }).eq("id", form.id)
       }
     } catch (slotErr) {
-      console.error("Error locking booked slot:", slotErr)
+      console.error("Request operation failed")
     }
 
     // 20. Approval Workflow Initiation
@@ -587,7 +569,7 @@ export async function POST(
           })
         }
       } catch (apprErr) {
-        console.error("Error triggering approval workflow:", apprErr)
+        console.error("Request operation failed")
       }
     }
 
@@ -599,9 +581,10 @@ export async function POST(
     })
 
 
-  } catch (error: any) {
+  } catch (caughtError) {
+    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
     if (error instanceof SyntaxError) return NextResponse.json({ error: "Invalid JSON" }, { status: 400 })
-    console.error("Server error submitting form:", error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    console.error("Request operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }

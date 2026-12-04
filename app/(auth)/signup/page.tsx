@@ -135,7 +135,8 @@ export default function SignupPage() {
       router.push("/dashboard")
       // setSuccessMessage("Check your email to confirm your account")
       // form.reset()
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setError(err?.message || "An unexpected error occurred.")
     } finally {
       setLoading(false)
@@ -185,7 +186,7 @@ export default function SignupPage() {
             </div>
           ) : (
             <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <form method="post" action="/signup" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                 <FormField
                   control={form.control}
                   name="email"

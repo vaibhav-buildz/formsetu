@@ -3,7 +3,9 @@ import { auditFormWithAI } from "@/lib/ai"
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json()
+    const raw = await request.text()
+    if (new TextEncoder().encode(raw).byteLength > 128 * 1024) return NextResponse.json({ error: "Request too large" }, { status: 413 })
+    const body = JSON.parse(raw)
     const { formTitle, formDescription, questions } = body
 
     if (!questions || !Array.isArray(questions)) {
@@ -20,11 +22,12 @@ export async function POST(request: Request) {
     )
 
     return NextResponse.json(audit)
-  } catch (error: any) {
+  } catch (caughtError) {
+    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
     if (error instanceof SyntaxError) return NextResponse.json({ error: "Invalid JSON" }, { status: 400 })
-    console.error("AI Audit error:", error)
+    console.error("Request operation failed")
     return NextResponse.json(
-      { error: error?.message || "Failed to audit form" },
+      { error: "Unable to complete request" },
       { status: 500 }
     )
   }

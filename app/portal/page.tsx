@@ -78,7 +78,8 @@ export default function RespondentPortalPage() {
       }
       setSubmissions(data.submissions || [])
       setHasSearched(true)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setErrorMessage(err.message || "Something went wrong")
     } finally {
       setIsLoading(false)

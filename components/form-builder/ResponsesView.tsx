@@ -110,7 +110,8 @@ function FileDownloadLink({ path }: { path: string }) {
       } else {
         setDownloadErr(data.error || "Failed to download")
       }
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       console.error("Error fetching signed URL:", err)
       setDownloadErr("Failed to download")
     } finally {
@@ -192,7 +193,8 @@ export function ResponsesView({ form, questions, responses }: ResponsesViewProps
         throw new Error(data.error || "Failed to generate AI summary")
       }
       setAiSummary(data.summary)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setSummaryError(err?.message || "Failed to fetch AI summary")
     } finally {
       setSummarizing(false)

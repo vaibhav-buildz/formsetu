@@ -219,7 +219,8 @@ export function FormSettingsDialog({
       setTimeout(() => {
         onOpenChange(false)
       }, 300)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       console.error("Save settings error:", err)
       setSaveError(err.message || "Failed to save form settings")
     } finally {

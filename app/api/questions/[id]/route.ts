@@ -70,14 +70,15 @@ export async function DELETE(
       .eq("id", id)
 
     if (deleteError) {
-      console.error("Error deleting question:", deleteError)
+      console.error("Request operation failed")
       return NextResponse.json({ error: deleteError.message }, { status: 500 })
     }
 
     return NextResponse.json({ success: true })
-  } catch (error: any) {
-    console.error("Server error deleting question:", error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  } catch (caughtError) {
+    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    console.error("Request operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }
 
@@ -117,7 +118,7 @@ export async function PATCH(
     const { id } = await params
     const updates = await req.json()
 
-    console.log("PATCH QUESTION UPDATES for id", id, ":", JSON.stringify(updates, null, 2))
+
 
 
     // Get the question to find its form_id
@@ -163,13 +164,14 @@ export async function PATCH(
       .single()
 
     if (updateError) {
-      console.error("Error updating question:", updateError)
+      console.error("Request operation failed")
       return NextResponse.json({ error: updateError.message }, { status: 500 })
     }
 
     return NextResponse.json(updatedQuestion)
-  } catch (error: any) {
-    console.error("Server error updating question:", error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  } catch (caughtError) {
+    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    console.error("Request operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }

@@ -64,7 +64,7 @@ export async function POST(req: Request) {
       .single()
 
     if (formError || !newForm) {
-      console.error("Error creating form in DB:", formError)
+      console.error("Request operation failed")
       return NextResponse.json(
         { error: "AI generation failed, please try again" },
         { status: 500 }
@@ -88,7 +88,7 @@ export async function POST(req: Request) {
         .insert(questionsToInsert)
 
       if (questionsError) {
-        console.error("Error inserting generated questions:", questionsError)
+        console.error("Request operation failed")
         return NextResponse.json(
           { error: "AI generation failed, please try again" },
           { status: 500 }
@@ -97,8 +97,9 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json({ formId: newForm.id })
-  } catch (error: any) {
-    console.error("AI form generation route error:", error)
+  } catch (caughtError) {
+    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    console.error("Request operation failed")
     if (error?.message === "AI_QUOTA_EXCEEDED") {
       return NextResponse.json(
         { error: "AI generation limit reached for today. Please try again later or contact support." },

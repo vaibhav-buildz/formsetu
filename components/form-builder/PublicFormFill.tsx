@@ -115,7 +115,8 @@ function FileUploadField({ formId, question, field }: FileUploadFieldProps) {
 
       setFileDetails({ name: file.name, size: file.size })
       field.onChange(storagePath)
-    } catch (error: any) {
+    } catch (caughtError) {
+    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       console.error("Storage upload error:", error)
       setUploadError(error.message || "Failed to upload file. Please try again.")
     } finally {
@@ -630,7 +631,8 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
       }
       setIsOtpSent(true)
       setOtpSuccessMsg(`Verification code sent to ${cleanEmail}`)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setOtpError(err.message || "Failed to send verification code")
     } finally {
       setIsOtpSending(false)
@@ -660,7 +662,8 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
       setIsOtpVerified(true)
       setOtpVerifiedEmail(cleanEmail)
       setRespondentEmail(cleanEmail)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setOtpError(err.message || "Invalid or expired code")
     } finally {
       setIsOtpVerifying(false)
@@ -800,7 +803,8 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
         throw new Error(data.error || "Incorrect password")
       }
       setIsPasswordVerified(true)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setPasswordError(err.message || "Incorrect password")
     } finally {
       setIsVerifyingPassword(false)
@@ -1050,7 +1054,8 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
       setWasOfflineSubmission(false)
       setSubmissionsCount((prev) => prev + 1)
       setSubmitted(true)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         try {
           const queueRaw = localStorage.getItem("formsetu_offline_queue")

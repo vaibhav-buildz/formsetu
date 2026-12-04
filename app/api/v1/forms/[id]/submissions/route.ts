@@ -57,7 +57,7 @@ export async function GET(
       .order("submitted_at", { ascending: false })
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
     }
 
     return NextResponse.json({
@@ -66,8 +66,9 @@ export async function GET(
       total: submissions.length,
       submissions,
     })
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
+  } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }
 
@@ -120,7 +121,7 @@ export async function POST(
       .single()
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
     }
 
     // Trigger Outgoing Webhooks if configured
@@ -145,7 +146,7 @@ export async function POST(
           }),
         }).catch((wErr) => console.warn("Webhook dispatch error:", wErr))
       } catch (wErr) {
-        console.warn("Webhook trigger error:", wErr)
+        console.warn("Request operation failed")
       }
     }
 
@@ -155,7 +156,8 @@ export async function POST(
       submitted_at: newResponse.submitted_at,
       is_spam: isSpam,
     })
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
+  } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }

@@ -128,9 +128,10 @@ export function TeamWorkspaceModal() {
 
       const updated = [...members, newMember]
       saveMembers(updated)
-      setInviteSuccess(`Invitation sent to ${inviteEmail} as ${inviteRole}!`)
+      setInviteSuccess(`Saved ${inviteEmail} as ${inviteRole} in this browser. Email delivery is unavailable.`)
       setInviteEmail("")
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setInviteError(err.message || "Failed to send invitation")
     } finally {
       setIsInviting(false)

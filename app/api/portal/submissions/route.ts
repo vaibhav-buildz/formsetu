@@ -75,8 +75,8 @@ export async function GET(req: NextRequest) {
       .order("submitted_at", { ascending: false })
 
     if (error) {
-      console.error("Portal fetch error:", error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      console.error("Request operation failed")
+      return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
     }
 
     const formatted = (responses || []).map((r: any) => {
@@ -96,8 +96,9 @@ export async function GET(req: NextRequest) {
     })
 
     return NextResponse.json({ email, submissions: formatted })
-  } catch (err: any) {
-    console.error("Portal API exception:", err)
-    return NextResponse.json({ error: err.message }, { status: 500 })
+  } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    console.error("Request operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }

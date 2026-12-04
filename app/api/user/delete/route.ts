@@ -90,7 +90,7 @@ export async function POST(req: Request) {
       await supabaseAdmin.auth.admin.deleteUser(user.id)
 
     if (deleteUserError) {
-      console.error("Error deleting auth user:", deleteUserError)
+      console.error("Request operation failed")
       return NextResponse.json(
         { error: deleteUserError.message || "Failed to delete user account." },
         { status: 500 }
@@ -101,10 +101,11 @@ export async function POST(req: Request) {
     await supabase.auth.signOut().catch(() => {})
 
     return NextResponse.json({ success: true, message: "Account deleted successfully." })
-  } catch (err: any) {
-    console.error("Unexpected error in /api/user/delete:", err)
+  } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    console.error("Request operation failed")
     return NextResponse.json(
-      { error: err?.message || "Internal server error." },
+      { error: "Unable to complete request" },
       { status: 500 }
     )
   }

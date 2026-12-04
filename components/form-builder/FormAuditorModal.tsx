@@ -55,7 +55,8 @@ export function FormAuditorModal({
       }
       const data = await res.json()
       setResult(data)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setError(err?.message || "Failed to audit form.")
     } finally {
       setLoading(false)

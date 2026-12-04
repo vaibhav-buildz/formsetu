@@ -36,6 +36,14 @@ const fixture = createServer(async (req, res) => {
     res.end(JSON.stringify(body))
   }
   switch (url.pathname) {
+    case '/rest/v1/rpc/formsetu_insert_response': {
+      if (failInsert) return send(503, { message: 'Fixture response store unavailable' })
+      let input = ''
+      for await (const chunk of req) input += chunk
+      const row = { ...JSON.parse(input).p_row, id: crypto.randomUUID(), submitted_at: new Date().toISOString() }
+      responses.push(row)
+      return send(200, row)
+    }
     case `/auth/v1/admin/users/${ownerId}`:
       return send(200, { user: { id: ownerId, aud: 'authenticated' } })
     case '/rest/v1/forms': {
@@ -160,13 +168,13 @@ try {
     ['POST', '/api/ai/audit', 400, {}], ['POST', '/api/ai/generate-form', 401, {}],
     ['POST', '/api/ai/suggest-fields', 200, {}], ['GET', '/api/approvals/not-a-token', 400],
     ['GET', '/api/files/signed-url', 400], ['POST', '/api/files/signed-url', 400, {}],
-    ['GET', `/api/forms/${id}/ai-summary`, 404], ['POST', `/api/forms/${id}/analytics/event`, 400, {}],
-    ['GET', `/api/forms/${id}/analytics`, 404], ['POST', `/api/forms/${id}/duplicate`, 401, {}],
+    ['GET', `/api/forms/${id}/ai-summary`, 401], ['POST', `/api/forms/${id}/analytics/event`, 400, {}],
+    ['GET', `/api/forms/${id}/analytics`, 401], ['POST', `/api/forms/${id}/duplicate`, 401, {}],
     ['PATCH', `/api/forms/${id}`, 401, {}], ['DELETE', `/api/forms/${id}`, 401],
     ['POST', `/api/forms/${id}/send-otp`, 404, {}], ['GET', `/api/forms/${id}/slots`, 200],
     ['POST', `/api/forms/${id}/submit`, 404, {}], ['POST', `/api/forms/${id}/verify-otp`, 404, {}],
     ['POST', `/api/forms/${id}/verify-password`, 404, {}], ['POST', '/api/forms/create', 401, {}],
-    ['POST', '/api/forms/template', 401, {}], ['GET', '/api/portal/submissions', 400],
+    ['POST', '/api/forms/template', 401, {}], ['GET', '/api/portal/submissions', 401],
     ['PATCH', `/api/questions/${id}`, 401, {}], ['DELETE', `/api/questions/${id}`, 401],
     ['POST', '/api/questions/create', 401, {}], ['POST', '/api/questions/reorder', 401, {}],
     ['POST', '/api/user/delete', 401, {}], ['GET', `/api/v1/forms/${id}/submissions`, 401],
@@ -187,7 +195,7 @@ try {
       if (path.includes('/approvals/')) assert.match(data, /Invalid or Expired Approval Link/)
       if (path === '/auth/callback') assert.match(headers.get('location'), /\/login\?error=auth_failed$/)
       if (path.endsWith('/slots')) assert.deepEqual(data, { bookedSlots: [] })
-      if (path.endsWith('/suggest-fields')) assert.deepEqual(data, { suggestions: [] })
+      if (path.endsWith('/suggest-fields') && status === 200) assert.deepEqual(data, { suggestions: [] })
       return { status }
     })
   }
@@ -196,7 +204,7 @@ try {
     const body = { answers: { [questionId]: 'Synthetic retry' } }
     failInsert = true
     try {
-      assert.equal((await request('POST', `/api/forms/${form.slug}/submit`, body)).status, 500)
+      assert.equal((await request('POST', `/api/forms/${form.slug}/submit`, body)).status, 503)
       assert.equal(responses.length, 0)
     } finally {
       failInsert = false
