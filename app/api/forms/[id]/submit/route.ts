@@ -1,3 +1,4 @@
+import { dispatchWebhook } from "@/lib/webhook"
 import type { ResponseMetadata } from "@/types/forms"
 import { createServerClient } from "@supabase/ssr"
 import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
@@ -266,7 +267,7 @@ export async function POST(
     // Send email notification to form owner if enabled
     try {
       const notifyOnResponse = form.settings?.notify_on_response !== false
-      if (notifyOnResponse && form.user_id) {
+      if (notifyOnResponse && form.user_id && process.env.RESEND_API_KEY) {
         // Fetch form owner's email
         const serviceRoleKey =
           process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -457,22 +458,10 @@ export async function POST(
     // 13. Generic Webhook POST
     if (form.settings?.webhookUrl) {
       try {
-        fetch(form.settings.webhookUrl, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(form.settings.webhookSecret ? { "X-FormSetu-Webhook-Secret": form.settings.webhookSecret } : {}),
-          },
-          body: JSON.stringify({
-            event: "form_response.submitted",
-            form_id: form.id,
-            form_title: form.title,
-            response_id: response?.id,
-            submitted_at: new Date().toISOString(),
-            answers,
-            metadata,
-          }),
-        }).catch(() => console.warn("Webhook dispatch error:"))
+        await dispatchWebhook(form.settings.webhookUrl, {
+          event: "form_response.submitted", form_id: form.id, response_id: response.id,
+          answers, metadata,
+        }, form.settings.webhookSecret)
       } catch {
         console.warn("Request operation failed")
       }
