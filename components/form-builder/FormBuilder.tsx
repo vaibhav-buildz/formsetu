@@ -113,23 +113,6 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
   const handlePublish = async () => {
     setIsPublishing(true)
     try {
-      // Flush all current questions to Supabase DB before publishing
-      const flushPromises = questions.map((q) =>
-        fetch(`/api/questions/${q.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            title: q.title.trim() || "Untitled Question",
-            description: q.description || "",
-            required: q.required,
-            options: q.options || [],
-            settings: q.settings || {},
-            rules: q.rules || [],
-          }),
-        })
-      )
-      await Promise.all(flushPromises)
-
       // Always generate a new unique slug when publishing from draft
       const newSlug = nanoid(10)
       const titleToSave = title.trim() || "Untitled Form"
@@ -141,7 +124,7 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
         publishedAt: new Date().toISOString(),
         questions: JSON.parse(JSON.stringify(questions)),
         title: titleToSave,
-        settings: form.settings || {},
+        settings: Object.fromEntries(Object.entries(form.settings || {}).filter(([key]) => key !== "versions")),
       }
       const updatedVersions = [...existingVersions, snapshot]
       const updatedSettings = {
@@ -149,24 +132,19 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
         versions: updatedVersions,
       }
 
-      const res = await fetch(`/api/forms/${form.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status: "published",
-          slug: newSlug,
-          title: titleToSave,
-          settings: updatedSettings,
-        }),
+      const res = await fetch(`/api/forms/${form.id}/snapshot`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ publish: true, slug: newSlug, title: titleToSave, settings: updatedSettings, questions }),
       })
       if (res.ok) {
+        const saved = await res.json()
         setStatus("published")
         setSlug(newSlug)
         setForm((prev) => ({
           ...prev,
           slug: newSlug,
           status: "published",
-          settings: updatedSettings,
+          settings: saved.settings,
         }))
         if (typeof window !== "undefined") {
         }
@@ -183,24 +161,16 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
 
   const handleRollback = async (version: FormVersion) => {
     try {
-      setQuestions(version.questions)
-      setTitle(version.title)
-      setForm((prev) => ({ ...prev, title: version.title, settings: version.settings || prev.settings }))
-      await fetch(`/api/forms/${form.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: version.title,
-          settings: version.settings || form.settings,
-        }),
+      const response = await fetch(`/api/forms/${form.id}/snapshot`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ publish: false, title: version.title, settings: version.settings || form.settings, questions: version.questions }),
       })
-      for (const q of version.questions) {
-        await fetch(`/api/questions/${q.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(q),
-        }).catch(() => {})
-      }
+      if (!response.ok) throw new Error("Unable to restore version")
+      const restored = await response.json()
+      setQuestions(version.questions)
+      setTitle(restored.title)
+      setStatus("draft")
+      setForm(prev => ({ ...prev, ...restored }))
     } catch  {
       console.error("Rollback error:")
     }

@@ -192,6 +192,26 @@ try {
       assert.equal(downloaded.status, 200); assert.ok((await downloaded.text()).startsWith('%PDF-1.4'))
     } finally { await admin.storage.from('certificates').remove([path]) }
   })
+  await check('publish and restore snapshots are atomic and enforce ownership', async () => {
+    const made = await owner.client.from('forms').insert({ user_id: owner.id, slug: randomUUID(), title: 'Before snapshot' }).select().single()
+    assert.equal(made.error, null)
+    const payload = { p_form_id: made.data.id, p_form: { title: 'Published snapshot', settings: { versions: [{ versionNumber: 1 }] } }, p_publish: true, p_questions: [{ id: randomUUID(), type: 'short_text', title: 'Saved' }] }
+    assert.equal((await owner.client.rpc('formsetu_save_snapshot', payload)).error, null)
+    const invalid = { ...payload, p_publish: false, p_form: { title: 'Must roll back' }, p_questions: [...payload.p_questions, { type: 'invalid' }] }
+    assert.ok((await owner.client.rpc('formsetu_save_snapshot', invalid)).error)
+    assert.equal((await owner.client.from('forms').select('title').eq('id', made.data.id).single()).data.title, 'Published snapshot')
+    assert.equal((await owner.client.from('questions').select('id').eq('form_id', made.data.id)).data.length, 1)
+    assert.ok((await other.client.rpc('formsetu_save_snapshot', payload)).error)
+    const restored = await owner.client.rpc('formsetu_save_snapshot', { ...payload, p_publish: false, p_form: { title: 'Restored', settings: {} }, p_questions: [] })
+    assert.equal(restored.error, null); assert.equal(restored.data.status, 'draft'); assert.equal(restored.data.settings.versions.length, 1)
+    assert.deepEqual((await owner.client.from('questions').select('id').eq('form_id', made.data.id)).data, [])
+    const concurrent = await Promise.all(Array.from({ length: 4 }, () => owner.client.rpc('formsetu_save_snapshot', payload)))
+    assert.equal(concurrent.filter(result => !result.error).length, 1)
+    const history = (await owner.client.from('forms').select('settings').eq('id', made.data.id).single()).data.settings.versions
+    assert.equal(history.length, 2); assert.equal(history[1].versionNumber, 2)
+    assert.equal('versions' in history[1].settings, false)
+    await owner.client.from('forms').delete().eq('id', made.data.id)
+  })
 } catch (error) {
   results.push({ name: 'Integration setup', status: 'FAIL', reason: error.message.slice(0, 400) })
   process.exitCode = 1
