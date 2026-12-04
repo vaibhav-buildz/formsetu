@@ -208,67 +208,13 @@ export async function POST(
       console.error("Request operation failed")
       return NextResponse.json(
         { error: insertError.code === "P0001" ? "Form unavailable or response limit reached" : "Unable to save response" },
-        { status: insertError.code === "P0001" ? 403 : insertError.code === "23505" ? 409 : 503 }
+        { status: insertError.code === "P0001" ? 403 : insertError.code === "23505" ? 409 : insertError.code === "22023" ? 400 : 503 }
       )
     }
 
 
     if (response?._replayed) return NextResponse.json({ success: true, responseId: response.id, personaReport: response.metadata?.personaReport || null, certificateUrl: response.metadata?.certificate_url || null })
-    // Insert corresponding rows into file_uploads table for file_upload questions
-    if (response?.id) {
-      try {
-        const { data: questions } = await supabase
-          .from("questions")
-          .select("id, type")
-          .eq("form_id", form.id)
-
-        const fileUploadQuestions = (questions || []).filter(
-          (q: { id: string; type: string }) => q.type === "file_upload"
-        )
-
-        for (const q of fileUploadQuestions) {
-          const storagePath = answers[q.id]
-          if (typeof storagePath === "string" && storagePath.trim()) {
-            const pathParts = storagePath.split("/")
-            const fileNameRaw = pathParts.pop() || ""
-            const fileName = fileNameRaw.replace(/^\d+-/, "") || fileNameRaw
-            let fileSize = 0
-
-            try {
-              const folder = pathParts.join("/")
-              const { data: files } = await supabase.storage
-                .from("response-files")
-                .list(folder, { search: fileNameRaw })
-
-              const matchingFile = files?.find((f) => f.name === fileNameRaw)
-              if (matchingFile?.metadata?.size) {
-                fileSize = matchingFile.metadata.size
-              }
-            } catch {
-              console.error("Request operation failed")
-            }
-
-            const { error: fileInsertError } = await adminSupabase
-              .from("file_uploads")
-              .insert([
-                {
-                  response_id: response.id,
-                  question_id: q.id,
-                  storage_path: storagePath,
-                  file_name: fileName,
-                  file_size: fileSize,
-                },
-              ])
-
-            if (fileInsertError) {
-              console.error("Request operation failed")
-            }
-          }
-        }
-      } catch {
-        console.error("Request operation failed")
-      }
-    }
+    // Upload references and response metadata are committed together by the database trigger.
 
     // Send email notification to form owner if enabled
     try {

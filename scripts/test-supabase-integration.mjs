@@ -150,6 +150,30 @@ try {
     assert.equal((await admin.rpc('formsetu_insert_response', { p_row, p_key: keys[winner] })).data._replayed, true)
     assert.equal((await owner.client.from('forms').delete().eq('id', created.data.id)).error, null)
   })
+  await check('upload references and response rows commit together and reject foreign paths', async () => {
+    const bucket = await admin.storage.getBucket('response-files')
+    if (bucket.error) assert.equal((await admin.storage.createBucket('response-files', { public: false, fileSizeLimit: 5242880 })).error, null)
+    const created = await owner.client.from('forms').insert({ user_id: owner.id, slug: randomUUID(), status: 'published' }).select().single()
+    assert.equal(created.error, null)
+    const question = await owner.client.from('questions').insert({ form_id: created.data.id, type: 'file_upload', title: 'File' }).select().single()
+    assert.equal(question.error, null)
+    const path = `${created.data.id}/${Date.now()}-synthetic.txt`
+    try {
+      assert.equal((await admin.storage.from('response-files').upload(path, Buffer.from('Synthetic local file'), { contentType: 'text/plain' })).error, null)
+      for (const invalid of [`${created.data.id}/missing.txt`, `${randomUUID()}/foreign.txt`]) {
+        assert.ok((await admin.rpc('formsetu_insert_response', { p_row: { form_id: created.data.id, answers: { [question.data.id]: invalid } } })).error)
+        assert.deepEqual((await admin.from('responses').select('id').eq('form_id', created.data.id)).data, [])
+      }
+      const saved = await admin.rpc('formsetu_insert_response', { p_row: { form_id: created.data.id, answers: { [question.data.id]: path } } })
+      assert.equal(saved.error, null)
+      const linked = await admin.from('file_uploads').select('*').eq('response_id', saved.data.id).single()
+      assert.equal(linked.error, null); assert.equal(linked.data.storage_path, path); assert.equal(linked.data.file_size, 20)
+      assert.ok((await anonymous.storage.from('response-files').download(path)).error)
+    } finally {
+      await admin.storage.from('response-files').remove([path])
+      await owner.client.from('forms').delete().eq('id', created.data.id)
+    }
+  })
 } catch (error) {
   results.push({ name: 'Integration setup', status: 'FAIL', reason: error.message.slice(0, 400) })
   process.exitCode = 1

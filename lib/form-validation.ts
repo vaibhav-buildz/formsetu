@@ -232,4 +232,3 @@ export function validateQuestion(question: Question, answers: Record<string, unk
     }
   }
 }
-
