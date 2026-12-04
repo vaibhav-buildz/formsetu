@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { createClient } from '@supabase/supabase-js'
+import { certificateDownload } from '../lib/certificate-access.ts'
 
 const config = JSON.parse(await readFile('coverage/formsetu-audit/supabase-local-env.json', 'utf8'))
 assert.ok(['127.0.0.1', 'localhost'].includes(new URL(config.API_URL).hostname), 'This test only permits the local disposable stack')
@@ -173,6 +174,23 @@ try {
       await admin.storage.from('response-files').remove([path])
       await owner.client.from('forms').delete().eq('id', created.data.id)
     }
+  })
+  await check('private certificates reject public downloads and permit expiring signed access', async () => {
+    const bucket = await admin.storage.getBucket('certificates')
+    if (bucket.error) assert.equal((await admin.storage.createBucket('certificates', { public: false })).error, null)
+    else assert.equal(bucket.data.public, false)
+    const formId = randomUUID(), responseId = randomUUID()
+    const path = `${formId}/${responseId}.pdf`
+    try {
+      assert.equal((await admin.storage.from('certificates').upload(path, Buffer.from('%PDF-1.4\nSynthetic local fixture'), { contentType: 'application/pdf' })).error, null)
+      assert.ok((await anonymous.storage.from('certificates').download(path)).error)
+      const publicUrl = admin.storage.from('certificates').getPublicUrl(path).data.publicUrl
+      const denied = await fetch(publicUrl); assert.equal(denied.ok, false); await denied.body?.cancel()
+      const signed = await certificateDownload(admin, formId, responseId, { certificate_path: path })
+      assert.ok(signed)
+      const downloaded = await fetch(signed)
+      assert.equal(downloaded.status, 200); assert.ok((await downloaded.text()).startsWith('%PDF-1.4'))
+    } finally { await admin.storage.from('certificates').remove([path]) }
   })
 } catch (error) {
   results.push({ name: 'Integration setup', status: 'FAIL', reason: error.message.slice(0, 400) })

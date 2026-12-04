@@ -1,3 +1,4 @@
+import { certificateDownload } from "@/lib/certificate-access"
 import { NextRequest, NextResponse } from "next/server"
 import { createServerClient } from "@supabase/ssr"
 import { cookies } from "next/headers"
@@ -78,9 +79,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
     }
 
-    const formatted = (responses || []).map((r: {
+    const formatted = await Promise.all((responses || []).map(async (r: {
       id: string; form_id: string; submitted_at: string; answers: Record<string, unknown> | null;
-      metadata: { approvals?: { status?: string }; approval_status?: string; certificate_url?: string; personaReport?: string; persona_report?: string } | null;
+      metadata: { approvals?: { status?: string }; approval_status?: string; certificate_path?: string; certificateUrl?: string; certificate_url?: string; personaReport?: string; persona_report?: string } | null;
       forms: { title: string; slug: string } | { title: string; slug: string }[] | null;
     }) => {
       const formInfo = Array.isArray(r.forms) ? r.forms[0] : r.forms
@@ -92,11 +93,11 @@ export async function GET(req: NextRequest) {
         formSlug: formInfo?.slug,
         createdAt: r.submitted_at,
         status: metadata.approvals?.status || metadata.approval_status || "submitted",
-        certificateUrl: metadata.certificate_url || null,
+        certificateUrl: await certificateDownload(supabaseAdmin, r.form_id, r.id, metadata),
         personaReport: metadata.personaReport || metadata.persona_report || null,
         answersCount: Object.keys(r.answers || {}).length,
       }
-    })
+    }))
 
     return NextResponse.json({ email, submissions: formatted })
   } catch {

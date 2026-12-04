@@ -1,3 +1,4 @@
+import { certificateDownload } from '../lib/certificate-access.ts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
@@ -26,6 +27,7 @@ function load(path, user) {
   } }
   const exports = {}
   const imports = {
+    '@/lib/certificate-access': { certificateDownload },
     'next/server': { NextResponse: { json: Response.json } },
     '@supabase/supabase-js': { createClient: () => admin },
     '@/lib/server-auth': { createAuthenticatedClient: async () => ownerClient },
@@ -61,7 +63,8 @@ test('portal explicit email cannot bypass session identity', async () => {
     const client = { auth: { getUser: async () => ({ data: { user } }) } }
     const exports = {}
     const imports = {
-      'next/server': { NextResponse: { json: Response.json } },
+      '@/lib/certificate-access': { certificateDownload },
+    'next/server': { NextResponse: { json: Response.json } },
       '@supabase/ssr': { createServerClient: () => client },
       'next/headers': { cookies: async () => ({ getAll: () => [] }) },
       '@supabase/supabase-js': { createClient: () => ({ from() { reads++; throw Error('Forbidden query reached') } }) },

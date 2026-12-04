@@ -1,3 +1,4 @@
+import { certificateDownload } from "@/lib/certificate-access"
 import { validateSubmissionAnswers } from "@/lib/form-validation"
 import { dispatchWebhook } from "@/lib/webhook"
 import type { ResponseMetadata } from "@/types/forms"
@@ -213,7 +214,7 @@ export async function POST(
     }
 
 
-    if (response?._replayed) return NextResponse.json({ success: true, responseId: response.id, personaReport: response.metadata?.personaReport || null, certificateUrl: response.metadata?.certificate_url || null })
+    if (response?._replayed) return NextResponse.json({ success: true, responseId: response.id, personaReport: response.metadata?.personaReport || null, certificateUrl: await certificateDownload(adminSupabase, form.id, response.id, response.metadata) })
     // Upload references and response metadata are committed together by the database trigger.
 
     // Send email notification to form owner if enabled
@@ -390,17 +391,9 @@ export async function POST(
           })
 
         if (!certUploadErr) {
-          const { data: publicUrlData } = adminSupabase.storage
-            .from("certificates")
-            .getPublicUrl(storagePath)
-          certificateUrl = publicUrlData?.publicUrl || null
-          if (certificateUrl) {
-            metadata.certificateUrl = certificateUrl
-            await adminSupabase
-              .from("responses")
-              .update({ metadata })
-              .eq("id", response.id)
-          }
+          metadata.certificate_path = storagePath
+          await adminSupabase.from("responses").update({ metadata }).eq("id", response.id)
+          certificateUrl = await certificateDownload(adminSupabase, form.id, response.id, metadata)
         }
       } catch {
         console.error("Request operation failed")

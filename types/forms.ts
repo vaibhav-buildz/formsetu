@@ -11,6 +11,7 @@ export interface ResponseMetadata {
   submittedAt?: string
   certificate_url?: string
   certificateUrl?: string
+  certificate_path?: string
   approvals?: { status: string; currentStage: number; history: unknown[] }
 }
 
