@@ -1,5 +1,6 @@
 "use client"
 
+
 import * as React from "react"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -36,7 +37,7 @@ export function QuestionSettings({
     onUpdate(question.id, updates)
   }
 
-  const handleSettingUpdate = (key: string, value: any) => {
+  const handleSettingUpdate = (key: string, value: string | number | boolean | string[] | null | undefined) => {
     if (disabled) return
     const newSettings = { ...(question.settings || {}), [key]: value }
     handleUpdate({ settings: newSettings })
@@ -559,7 +560,7 @@ export function QuestionSettings({
                         <Select
                           disabled={disabled}
                           value={rule.operator}
-                          onValueChange={(val: any) => handleRuleUpdate(idx, { operator: val })}
+                          onValueChange={(val) => handleRuleUpdate(idx, { operator: val as QuestionRule["operator"] })}
                         >
                           <SelectTrigger className="w-full h-8 text-xs">
                             <SelectValue />
@@ -609,7 +610,7 @@ export function QuestionSettings({
                         <Select
                           disabled={disabled}
                           value={rule.action}
-                          onValueChange={(val: any) => handleRuleUpdate(idx, { action: val })}
+                          onValueChange={(val) => handleRuleUpdate(idx, { action: val as QuestionRule["action"] })}
                         >
                           <SelectTrigger className="w-full h-8 text-xs">
                             <SelectValue />

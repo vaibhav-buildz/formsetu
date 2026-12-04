@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card"
+import { Card, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import {
   AlertDialog,
@@ -42,7 +42,7 @@ interface FormCardProps {
     status: string
     created_at: string
     responses?: Array<{ count: number }>
-    [key: string]: any
+    responses_count?: number
   }
 }
 

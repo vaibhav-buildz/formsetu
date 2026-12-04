@@ -101,8 +101,8 @@ export async function POST(req: Request) {
     await supabase.auth.signOut().catch(() => {})
 
     return NextResponse.json({ success: true, message: "Account deleted successfully." })
-  } catch (caughtError) {
-    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+  } catch  {
+    
     console.error("Request operation failed")
     return NextResponse.json(
       { error: "Unable to complete request" },

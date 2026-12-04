@@ -1,3 +1,4 @@
+import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
 import { createServerClient } from "@supabase/ssr"
 import { cookies } from "next/headers"
 import { PublicFormFill } from "@/components/form-builder/PublicFormFill"
@@ -35,7 +36,7 @@ export default async function PublicFormPage({
   )
 
   // Fetch published form by slug
-  const { data: form, error: formError } = await supabase
+  const { data: form, error: formError } = await createSupabaseAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
     .from("forms")
     .select("*")
     .eq("slug", slug)
@@ -122,7 +123,7 @@ export default async function PublicFormPage({
   }
 
   // Fetch questions for this form ordered by position
-  const { data: questions } = await supabase
+  const { data: questions } = await createSupabaseAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
     .from("questions")
     .select("*")
     .eq("form_id", form.id)

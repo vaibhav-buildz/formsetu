@@ -72,8 +72,8 @@ export async function POST(req: Request) {
     }
 
     return NextResponse.json(newQuestion)
-  } catch (caughtError) {
-    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+  } catch  {
+    
     console.error("Request operation failed")
     return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }

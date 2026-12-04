@@ -1,5 +1,6 @@
 "use client"
 
+import type { Question } from "./QuestionCard"
 import React, { useState } from "react"
 import { Sparkles, AlertTriangle, CheckCircle, AlertCircle, ArrowRight, Loader2 } from "lucide-react"
 import {
@@ -15,7 +16,7 @@ interface FormAuditorModalProps {
   onOpenChange: (open: boolean) => void
   formTitle: string
   formDescription: string
-  questions: any[]
+  questions: Question[]
   onSelectQuestion?: (questionId: string) => void
 }
 

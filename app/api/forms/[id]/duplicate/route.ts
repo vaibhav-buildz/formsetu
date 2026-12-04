@@ -1,3 +1,4 @@
+import type { QuestionRule } from "@/components/form-builder/QuestionCard"
 import { createServerClient } from "@supabase/ssr"
 import { cookies } from "next/headers"
 import { NextResponse } from "next/server"
@@ -54,79 +55,28 @@ export async function POST(
     }
 
     // 2. Fetch questions
-    const { data: questions } = await supabase
+    const { data: questions, error: questionError } = await supabase
       .from("questions")
       .select("*")
       .eq("form_id", existingForm.id)
       .order("position", { ascending: true })
 
-    // 3. Create duplicated form
-    const newSlug = nanoid(10)
-    const { data: newForm, error: createError } = await supabase
-      .from("forms")
-      .insert([
-        {
-          user_id: user.id,
-          title: `Copy of ${existingForm.title || "Untitled Form"}`,
-          description: existingForm.description || "",
-          status: "draft",
-          slug: newSlug,
-          settings: existingForm.settings || {},
-        },
-      ])
-      .select()
-      .single()
-
-    if (createError || !newForm) {
-      console.error("Request operation failed")
-      return NextResponse.json(
-        { error: createError?.message || "Failed to create duplicate form" },
-        { status: 500 }
-      )
-    }
-
-    // 4. Duplicate questions
-    if (questions && questions.length > 0) {
-      const idMap = new Map<string, string>()
-
-      // First pass: generate new IDs and build the map
-      questions.forEach((q) => {
-        idMap.set(q.id, crypto.randomUUID())
-      })
-
-      const newQuestions = questions.map((q) => {
-        // Update any rules to point to the new question IDs
-        const updatedRules = q.rules?.map((rule: any) => ({
-          ...rule,
-          ifQuestionId: idMap.get(rule.ifQuestionId) || rule.ifQuestionId
-        })) || []
-
-        return {
-          id: idMap.get(q.id),
-          form_id: newForm.id,
-          type: q.type,
-          title: q.title,
-          description: q.description,
-          required: q.required,
-          position: q.position,
-          options: q.options,
-          settings: q.settings,
-          rules: updatedRules.length > 0 ? updatedRules : null,
-        }
-      })
-
-      const { error: insertQuestionsError } = await supabase
-        .from("questions")
-        .insert(newQuestions)
-
-      if (insertQuestionsError) {
-        console.error("Request operation failed")
-      }
-    }
+    if (questionError) return NextResponse.json({ error: "Unable to read questions" }, { status: 503 })
+    const idMap = new Map<string, string>((questions || []).map(q => [q.id, crypto.randomUUID()]))
+    const copiedQuestions = (questions || []).map(q => ({
+      ...q,
+      id: idMap.get(q.id),
+      rules: (q.rules || []).map((rule: QuestionRule) => ({ ...rule, ifQuestionId: idMap.get(rule.ifQuestionId) || rule.ifQuestionId })),
+    }))
+    const { data: newForm, error: createError } = await supabase.rpc("formsetu_create_form", {
+      p_form: { user_id: user.id, title: "Copy of " + (existingForm.title || "Untitled Form"), description: existingForm.description || "", slug: nanoid(10), status: "draft", settings: existingForm.settings || {} },
+      p_questions: copiedQuestions,
+    })
+    if (createError || !newForm) return NextResponse.json({ error: "Unable to duplicate form" }, { status: 503 })
 
     return NextResponse.json({ success: true, newFormId: newForm.id })
-  } catch (caughtError) {
-    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+  } catch  {
+    
     console.error("Request operation failed")
     return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }

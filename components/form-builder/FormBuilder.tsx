@@ -7,6 +7,7 @@ import { nanoid } from "nanoid"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card } from "@/components/ui/card"
+import type { FormSettings } from "@/types/forms"
 import { QuestionCard, type Question } from "./QuestionCard"
 import { QuestionSettings } from "./QuestionSettings"
 import { Copy, Check, Settings, Split, Sparkles, Palette, Share2, History } from "lucide-react"
@@ -38,10 +39,10 @@ interface FormBuilderProps {
     title: string
     slug: string
     status: string
-    settings?: Record<string, any>
-    [key: string]: any
+    settings?: FormSettings
+    description?: string
   }
-  initialQuestions?: any[]
+  initialQuestions?: Question[]
 }
 
 const QUESTION_TYPES = [
@@ -56,6 +57,10 @@ const QUESTION_TYPES = [
   { id: "slot_booking", label: "Slot Booking" },
 ]
 
+const subscribeMount = () => () => {}
+const getMounted = () => true
+const getServerMounted = () => false
+
 export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBuilderProps) {
   const router = useRouter()
   const [form, setForm] = React.useState(initialForm)
@@ -68,29 +73,23 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
   const [selectedQuestionId, setSelectedQuestionId] = React.useState<string | null>(null)
   const [isPublishing, setIsPublishing] = React.useState(false)
   const [copied, setCopied] = React.useState(false)
-  const [publicUrl, setPublicUrl] = React.useState("")
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false)
   const [isAuditorOpen, setIsAuditorOpen] = React.useState(false)
   const [isShareOpen, setIsShareOpen] = React.useState(false)
   const [isThemeOpen, setIsThemeOpen] = React.useState(false)
   const [isHistoryOpen, setIsHistoryOpen] = React.useState(false)
-  const [isMounted, setIsMounted] = React.useState(false)
+  const isMounted = React.useSyncExternalStore(subscribeMount, getMounted, getServerMounted)
+  const publicUrl = isMounted ? `${window.location.origin}/f/${slug}` : ""
   const [mobileTab, setMobileTab] = React.useState<"palette" | "canvas" | "inspector">("canvas")
   const [slugChangedNotice, setSlugChangedNotice] = React.useState<string | null>(null)
 
 
-  React.useEffect(() => {
-    setIsMounted(true)
-  }, [])
+
 
 
   const isLocked = status === "published"
 
-  React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      setPublicUrl(`${window.location.origin}/f/${slug}`)
-    }
-  }, [slug])
+
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -170,7 +169,6 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
           settings: updatedSettings,
         }))
         if (typeof window !== "undefined") {
-          setPublicUrl(`${window.location.origin}/f/${newSlug}`)
         }
       } else {
         console.error("Failed to publish form")
@@ -513,20 +511,19 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
             open={isSettingsOpen}
             onOpenChange={setIsSettingsOpen}
             onSettingsSaved={(newSettings, newSlug) => {
-              console.log("[FormBuilder] onSettingsSaved received newSettings:", newSettings, "newSlug:", newSlug)
+
               setForm((prev) => {
                 const updated = {
                   ...prev,
                   settings: newSettings,
                   ...(newSlug ? { slug: newSlug } : {}),
                 }
-                console.log("[FormBuilder] Updated local form state:", updated)
+
                 return updated
               })
               if (newSlug) {
                 setSlug(newSlug)
                 const newUrl = `${window.location.origin}/f/${newSlug}`
-                setPublicUrl(newUrl)
                 if (status === "published" && newSlug !== slug) {
                   setSlugChangedNotice(newUrl)
                 }
@@ -793,11 +790,11 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
                   ← Back to Canvas
                 </Button>
               </div>
-              <QuestionSettings 
+              <QuestionSettings
                 question={selectedQuestion}
-                questions={questions} 
+                questions={questions}
                 disabled={isLocked}
-                onUpdate={handleUpdateQuestion} 
+                onUpdate={handleUpdateQuestion}
               />
             </div>
           ) : (

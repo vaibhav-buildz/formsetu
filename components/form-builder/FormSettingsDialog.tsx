@@ -1,4 +1,6 @@
 "use client"
+import type { FormSettings } from "@/types/forms"
+
 
 import * as React from "react"
 import {
@@ -21,11 +23,11 @@ import { Clock, Lock, ShieldAlert, Loader2, Mail, AtSign, Sparkles, Webhook, Awa
 interface FormSettingsDialogProps {
   form: {
     id: string
-    settings?: Record<string, any>
+    settings?: FormSettings
   }
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSettingsSaved?: (newSettings: Record<string, any>, newSlug?: string) => void
+  onSettingsSaved?: (newSettings: FormSettings, newSlug?: string) => void
 }
 
 export function FormSettingsDialog({
@@ -65,7 +67,7 @@ export function FormSettingsDialog({
 
   const hasExistingHash = Boolean(form.settings?.password_hash)
 
-  const getInitialMode = (settings: Record<string, any>): "none" | "login" | "otp" => {
+  const getInitialMode = (settings: FormSettings): "none" | "login" | "otp" => {
     if (
       settings.email_verification_mode === "login" ||
       settings.email_verification_mode === "otp" ||
@@ -78,10 +80,12 @@ export function FormSettingsDialog({
   }
 
   // Initialize draft state ONLY when the dialog opens
-  React.useEffect(() => {
+  const [draftSource, setDraftSource] = React.useState<{ open: boolean; settings: FormSettings | undefined } | null>(null)
+  if (draftSource?.open !== open || draftSource?.settings !== form.settings) {
+    setDraftSource({ open, settings: form.settings })
     if (open) {
       const settings = form.settings || {}
-      console.log("[FormSettingsDialog] Syncing draft state from form.settings:", settings)
+
       setExpiresAt(settings.expires_at || null)
 
       if (settings.expires_at) {
@@ -107,7 +111,7 @@ export function FormSettingsDialog({
       setPasswordInput("")
       setNotifyOnResponse(settings.notify_on_response !== false)
       const mode = getInitialMode(settings)
-      console.log("[FormSettingsDialog] Resolved initial emailVerificationMode:", mode)
+
       setEmailVerificationMode(mode)
 
       setAiPersonaPrompt(settings.aiPersonaPrompt || "")
@@ -117,7 +121,7 @@ export function FormSettingsDialog({
       setCertificateTemplate(settings.certificateTemplate || "")
       setApprovalEnabled(Boolean(settings.approvalWorkflow?.enabled))
       setApprovalStages(
-        settings.approvalWorkflow?.stages?.length > 0
+        settings.approvalWorkflow && settings.approvalWorkflow.stages.length > 0
           ? settings.approvalWorkflow.stages
           : [{ stage: 1, approverEmail: "" }]
       )
@@ -126,7 +130,7 @@ export function FormSettingsDialog({
 
       setSaveSuccess(false)
     }
-  }, [open, form.settings])
+  }
 
   const handleClearExpiry = () => {
     setExpiresAt(null)
@@ -167,7 +171,7 @@ export function FormSettingsDialog({
 
       const limitNum = responseLimit.trim() ? parseInt(responseLimit.trim(), 10) : null
 
-      const payloadSettings: Record<string, any> = {
+      const payloadSettings: FormSettings = {
         expires_at: finalExpiresAt,
         response_limit: limitNum && !isNaN(limitNum) && limitNum > 0 ? limitNum : null,
         notify_on_response: notifyOnResponse,
@@ -193,7 +197,7 @@ export function FormSettingsDialog({
         payloadSettings.clear_password = true
       }
 
-      console.log("[FormSettingsDialog handleDone] Sending payloadSettings:", payloadSettings)
+
 
       const res = await fetch(`/api/forms/${form.id}`, {
         method: "PATCH",
@@ -209,7 +213,7 @@ export function FormSettingsDialog({
       }
 
       const updatedForm = await res.json()
-      console.log("[FormSettingsDialog handleDone] PATCH response updatedForm:", updatedForm)
+
 
       if (onSettingsSaved) {
         onSettingsSaved(updatedForm.settings || {}, updatedForm.slug)

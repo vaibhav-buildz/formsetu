@@ -45,7 +45,8 @@ export async function POST(
 
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
 
-    let formQuery = supabase
+    const publishedReader = createSupabaseAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
+    let formQuery = publishedReader
       .from("forms")
       .select("id, title, user_id, settings, status")
       .eq("status", "published")
@@ -73,37 +74,10 @@ export async function POST(
     if (form.settings?.password_hash && !verifyFormAccess(form.id, form.settings.password_hash, cookieStore.get(`form-access-${form.id}`)?.value)) {
       return NextResponse.json({ error: "Password verification required" }, { status: 403 })
     }
-    // Check response limit enforcement
-    if (form.settings?.response_limit) {
-      const limit = parseInt(form.settings.response_limit, 10)
-      if (!isNaN(limit) && limit > 0) {
-        const serviceRoleKey =
-          process.env.SUPABASE_SERVICE_ROLE_KEY ||
-          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-
-        const tempAdmin = createSupabaseAdminClient(
-          process.env.NEXT_PUBLIC_SUPABASE_URL!,
-          serviceRoleKey!
-        )
-        const { count, error: countError } = await tempAdmin
-          .from("responses")
-          .select("*", { count: "exact", head: true })
-          .eq("form_id", form.id)
-
-        if (!countError && count !== null && count >= limit) {
-          return NextResponse.json(
-            { error: "This form has reached its response limit." },
-            { status: 403 }
-          )
-        }
-      }
-    }
-
-
     const body = await req.json()
     const { answers, respondent_email } = body
 
-    if (!answers || typeof answers !== "object") {
+    if (!answers || typeof answers !== "object" || Array.isArray(answers) || (respondent_email !== undefined && typeof respondent_email !== "string")) {
       return NextResponse.json(
         { error: "Invalid response data" },
         { status: 400 }
@@ -217,17 +191,18 @@ export async function POST(
       insertRow.verification_method = verificationMethod
     }
 
-    const { data: response, error: insertError } = await adminSupabase.rpc("formsetu_insert_response", { p_row: insertRow })
+    const { data: response, error: insertError } = await adminSupabase.rpc("formsetu_insert_response", { p_row: insertRow, p_key: body.idempotency_key ?? null })
 
     if (insertError) {
       console.error("Request operation failed")
       return NextResponse.json(
         { error: insertError.code === "P0001" ? "Form unavailable or response limit reached" : "Unable to save response" },
-        { status: insertError.code === "P0001" ? 403 : 503 }
+        { status: insertError.code === "P0001" ? 403 : insertError.code === "23505" ? 409 : 503 }
       )
     }
 
 
+    if (response?._replayed) return NextResponse.json({ success: true, responseId: response.id, personaReport: response.metadata?.personaReport || null, certificateUrl: response.metadata?.certificate_url || null })
     // Insert corresponding rows into file_uploads table for file_upload questions
     if (response?.id) {
       try {

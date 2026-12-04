@@ -15,7 +15,7 @@ interface ContactRow {
   name?: string
   phone?: string
   email?: string
-  [key: string]: any
+  [key: string]: string | undefined
 }
 
 interface SharePanelModalProps {
@@ -44,7 +44,7 @@ export function SharePanelModal({
     if (!file) return
     setCsvError(null)
 
-    Papa.parse<any>(file, {
+    Papa.parse<Record<string, string>>(file, {
       header: true,
       skipEmptyLines: true,
       complete: (results) => {
@@ -52,7 +52,7 @@ export function SharePanelModal({
           setCsvError("Error parsing CSV: " + results.errors[0].message)
           return
         }
-        const parsed: ContactRow[] = (results.data || []).map((row: any) => {
+        const parsed: ContactRow[] = (results.data || []).map((row) => {
           const keys = Object.keys(row)
           const nameKey = keys.find((k) => /name|full_name|fullname/i.test(k))
           const phoneKey = keys.find((k) => /phone|mobile|contact|tel/i.test(k))

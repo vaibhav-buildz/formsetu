@@ -35,6 +35,23 @@ try {
     assert.equal((await owner.client.auth.getUser()).data.user.id, owner.id)
     assert.equal((await other.client.auth.getUser()).data.user.id, other.id)
   })
+  await check('form and questions creation rolls back together on invalid child data', async () => {
+    const slug = randomUUID()
+    const failed = await owner.client.rpc('formsetu_create_form', {
+      p_form: { user_id: owner.id, title: 'Rollback fixture', slug },
+      p_questions: [{ type: 'short_text', title: 'Valid first question' }, { title: 'Missing type' }],
+    })
+    assert.ok(failed.error)
+    assert.deepEqual((await owner.client.from('forms').select('id').eq('slug', slug)).data, [])
+  })
+  await check('atomic form creation enforces caller identity', async () => {
+    const p_form = { user_id: owner.id, title: 'Atomic fixture', slug: randomUUID() }
+    assert.ok((await other.client.rpc('formsetu_create_form', { p_form, p_questions: [] })).error)
+    const created = await owner.client.rpc('formsetu_create_form', { p_form, p_questions: [{ type: 'short_text', title: 'Atomic question' }] })
+    assert.equal(created.error, null)
+    assert.equal((await owner.client.from('questions').select('id').eq('form_id', created.data.id)).data.length, 1)
+    assert.equal((await owner.client.from('forms').delete().eq('id', created.data.id)).error, null)
+  })
   await check('non-owner and anonymous cannot read private form rows', async () => {
     for (const client of [other.client, anonymous]) assert.deepEqual((await client.from('forms').select('*').eq('id', form.id)).data, [])
   })

@@ -62,8 +62,8 @@ export async function POST(req: Request) {
     if (error) return NextResponse.json({ error: "Unable to reorder questions" }, { status: error.code === "22023" ? 400 : 503 })
 
     return NextResponse.json({ success: true })
-  } catch (caughtError) {
-    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+  } catch  {
+    
     console.error("Request operation failed")
     return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }

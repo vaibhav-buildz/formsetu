@@ -4,7 +4,7 @@ import * as React from "react"
 import { useRouter } from "next/navigation"
 import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { User, Upload, Check, Bell, Lock, AlertTriangle, ShieldAlert, LogOut, Loader2 } from "lucide-react"
+import { User, Upload, Bell, Lock, AlertTriangle, ShieldAlert, Loader2 } from "lucide-react"
 
 import { createClient } from "@/lib/supabase"
 import { orgProfileSchema, type OrgProfileInput } from "@/lib/validations/org-profile"

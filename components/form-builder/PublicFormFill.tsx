@@ -1,7 +1,9 @@
 "use client"
+import type { FormSettings, QuestionSettings, Answers, SubmissionResult } from "@/types/forms"
+
 
 import * as React from "react"
-import { useForm, Controller } from "react-hook-form"
+import { useForm, Controller, type ControllerRenderProps, type FieldErrors } from "react-hook-form"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PasswordInput } from "@/components/ui/password-input"
@@ -19,7 +21,7 @@ import {
 } from "@/components/ui/select"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase"
-import { CheckCircle2, Loader2, Lock, Upload, FileText, Trash2, Mail, Sparkles, Award, Globe, Wifi, WifiOff, Phone, HelpCircle, Mic } from "lucide-react"
+import { CheckCircle2, Loader2, Lock, Upload, FileText, Trash2, Mail, Sparkles, Award, Globe, WifiOff } from "lucide-react"
 import { z } from "zod"
 import { SUPPORTED_LANGUAGES, useLanguage, LanguageToggle } from "@/lib/i18n"
 import { SignatureCanvas } from "@/components/form-viewer/SignatureCanvas"
@@ -41,7 +43,7 @@ function formatBytes(bytes: number, decimals = 1) {
 interface FileUploadFieldProps {
   formId: string
   question: Question
-  field: any
+  field: ControllerRenderProps<Answers>
 }
 
 function FileUploadField({ formId, question, field }: FileUploadFieldProps) {
@@ -162,7 +164,7 @@ function FileUploadField({ formId, question, field }: FileUploadFieldProps) {
     }
   }
 
-  const storedPath = field.value
+  const storedPath = typeof field.value === "string" ? field.value : ""
   const hasFile = Boolean(storedPath)
 
   if (hasFile) {
@@ -250,7 +252,7 @@ export interface Question {
   required: boolean
   position: number
   options?: string[]
-  settings?: any
+  settings?: QuestionSettings
   rules?: QuestionRule[]
 }
 
@@ -260,7 +262,7 @@ interface PublicFormFillProps {
     title: string
     description?: string
     slug: string
-    settings?: Record<string, any>
+    settings?: FormSettings
   }
   questions: Question[]
   initialResponseCount?: number
@@ -277,7 +279,7 @@ interface PublicFormFillProps {
  *    - If there are ONLY 'hide' rules and none matched, the question is VISIBLE (returns true).
  *    - If there are 'show' rules and none matched, the question is HIDDEN (returns false).
  */
-export function evaluateRules(question: Question, answers: Record<string, any>): boolean {
+export function evaluateRules(question: Question, answers: Answers): boolean {
   if (!question.rules || question.rules.length === 0) {
     return true
   }
@@ -368,7 +370,7 @@ export function parseSections(questions: Question[]): FormSection[] {
   return sections
 }
 
-export function validateQuestion(question: Question, answers: Record<string, any>): string | null {
+export function validateQuestion(question: Question, answers: Answers): string | null {
   if (question.type === "section_break" || !evaluateRules(question, answers)) {
     return null
   }
@@ -485,6 +487,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
   const [submitError, setSubmitError] = React.useState<string | null>(null)
   const [currentSectionIndex, setCurrentSectionIndex] = React.useState(0)
   const [submissionsCount, setSubmissionsCount] = React.useState(0)
+  const submissionAttempt = React.useRef<{ key: string; payload: string } | null>(null)
 
   // Email Verification Mode
   const verificationMode: "none" | "login" | "otp" =
@@ -511,7 +514,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
   const [otpSuccessMsg, setOtpSuccessMsg] = React.useState<string | null>(null)
 
   // Submissions result & offline state
-  const [submissionResult, setSubmissionResult] = React.useState<any>(null)
+  const [submissionResult, setSubmissionResult] = React.useState<SubmissionResult | null>(null)
   const [wasOfflineSubmission, setWasOfflineSubmission] = React.useState(false)
   const [conversationalMode, setConversationalMode] = React.useState(
     Boolean(form.settings?.conversational_mode)
@@ -693,14 +696,14 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
     setError,
     clearErrors,
     formState: { errors, isSubmitting },
-  } = useForm<Record<string, any>>({
+  } = useForm<Answers>({
     mode: "onChange",
     defaultValues: questions.reduce((acc, q) => {
       if (q.type !== "section_break") {
         acc[q.id] = q.type === "checkbox" ? [] : ""
       }
       return acc
-    }, {} as Record<string, any>),
+    }, {} as Answers),
   })
 
   const answers = watch()
@@ -953,7 +956,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
     )
   }
 
-  const onSubmit = async (data: Record<string, any>) => {
+  const onSubmit = async (data: Answers) => {
     if (!conversationalMode && safeSectionIndex < totalSections - 1) {
       return
     }
@@ -1001,14 +1004,14 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
     }
 
     // Filter out answers for hidden questions or section_break items
-    const visibleAnswers: Record<string, any> = {}
+    const visibleAnswers: Answers = {}
     questions.forEach((q) => {
       if (q.type !== "section_break" && evaluateRules(q, data)) {
         visibleAnswers[q.id] = data[q.id]
       }
     })
 
-    const payload: Record<string, any> = { answers: visibleAnswers }
+    const payload: { answers: Answers; respondent_email?: string; idempotency_key?: string } = { answers: visibleAnswers }
     if (verificationMode === "login" && userEmail) {
       payload.respondent_email = userEmail
     } else if (verificationMode === "otp" && otpVerifiedEmail) {
@@ -1017,7 +1020,11 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
       payload.respondent_email = respondentEmail.trim()
     }
 
-    console.log("SUBMITTING FORM ANSWERS:", payload)
+    const serializedPayload = JSON.stringify(payload)
+    if (submissionAttempt.current?.payload !== serializedPayload) {
+      submissionAttempt.current = { key: crypto.randomUUID(), payload: serializedPayload }
+    }
+    payload.idempotency_key = submissionAttempt.current.key
     setSubmitError(null)
 
     if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -1042,9 +1049,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
         body: JSON.stringify(payload),
       })
 
-      console.log("RESPONSE STATUS:", res.status)
       const resData = await res.json().catch(() => ({}))
-      console.log("RESPONSE BODY:", resData)
 
       if (!res.ok) {
         throw new Error(resData.error || "Failed to submit response")
@@ -1073,8 +1078,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
     }
   }
 
-  const onError = (formErrors: any) => {
-    console.log("FORM VALIDATION FAILED ON SUBMIT. ERRORS:", formErrors)
+  const onError = (formErrors: FieldErrors<Answers>) => {
     const firstErrorQuestionId = Object.keys(formErrors)[0]
     if (firstErrorQuestionId) {
       const errorSectionIdx = sections.findIndex((sec) =>
@@ -1097,7 +1101,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
           acc[q.id] = q.type === "checkbox" ? [] : ""
         }
         return acc
-      }, {} as Record<string, any>)
+      }, {} as Answers)
     )
 
     // 2. Reset multi-step navigation
@@ -1240,13 +1244,13 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
             )}
           </div>
           <div className="flex items-center gap-2">
-            <Select value={language} onValueChange={(val: any) => setLanguage(val)}>
+            <Select value={language} onValueChange={(val) => setLanguage(val as typeof language)}>
               <SelectTrigger aria-label="Form language" className="h-8 text-xs bg-card border-border w-[140px] gap-1.5 shadow-sm">
                 <Globe className="w-3.5 h-3.5 text-muted-foreground" />
                 <SelectValue placeholder="Language" />
               </SelectTrigger>
               <SelectContent>
-                {SUPPORTED_LANGUAGES.map((lang: any) => (
+                {SUPPORTED_LANGUAGES.map((lang) => (
                   <SelectItem key={lang.code} value={lang.code} className="text-xs">
                     {lang.nativeName} ({lang.name})
                   </SelectItem>
@@ -1696,7 +1700,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
                       case "multiple_choice":
                         return (
                           <RadioGroup
-                            value={field.value || ""}
+                            value={typeof field.value === "string" ? field.value : ""}
                             onValueChange={field.onChange}
                             className="space-y-2"
                           >
@@ -1786,7 +1790,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
                       case "dropdown":
                         return (
                           <Select
-                            value={field.value || ""}
+                            value={typeof field.value === "string" ? field.value : ""}
                             onValueChange={field.onChange}
                           >
                             <SelectTrigger className="w-full">
@@ -1814,7 +1818,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
                       case "signature":
                         return (
                           <SignatureCanvas
-                            value={field.value}
+                            value={typeof field.value === "string" ? field.value : undefined}
                             onChange={field.onChange}
                           />
                         )
@@ -1831,7 +1835,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
                                 type="tel"
                                 maxLength={10}
                                 placeholder="9876543210"
-                                value={field.value || ""}
+                                value={typeof field.value === "string" ? field.value : ""}
                                 onChange={(e) => {
                                   const digits = e.target.value.replace(/\D/g, "").slice(0, 10)
                                   field.onChange(digits)
@@ -1851,7 +1855,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
                             formId={form.id}
                             questionId={question.id}
                             settings={question.settings}
-                            value={field.value}
+                            value={typeof field.value === "string" || (field.value && typeof field.value === "object" && !Array.isArray(field.value)) ? field.value : undefined}
                             onChange={field.onChange}
                           />
                         )
@@ -1861,7 +1865,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
                         return (
                           <Input
                             {...field}
-                            value={field.value || ""}
+                            value={typeof field.value === "string" ? field.value : ""}
                             placeholder="Your answer"
                           />
                         )

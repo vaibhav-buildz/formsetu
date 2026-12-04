@@ -1,5 +1,6 @@
 "use client"
 
+
 import * as React from "react"
 import {
   Dialog,
@@ -11,8 +12,8 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Card } from "@/components/ui/card"
+
+
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import {
   Users,
@@ -231,7 +232,7 @@ export function TeamWorkspaceModal() {
                 <div className="w-full sm:w-36">
                   <select
                     value={inviteRole}
-                    onChange={(e) => setInviteRole(e.target.value as any)}
+                    onChange={(e) => setInviteRole(e.target.value as "Admin" | "Editor" | "Viewer")}
                     className="w-full h-9 rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs focus:outline-hidden"
                   >
                     <option value="Admin">Admin (Full)</option>

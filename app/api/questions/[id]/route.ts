@@ -75,8 +75,8 @@ export async function DELETE(
     }
 
     return NextResponse.json({ success: true })
-  } catch (caughtError) {
-    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+  } catch  {
+    
     console.error("Request operation failed")
     return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
@@ -169,8 +169,8 @@ export async function PATCH(
     }
 
     return NextResponse.json(updatedQuestion)
-  } catch (caughtError) {
-    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+  } catch  {
+    
     console.error("Request operation failed")
     return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }

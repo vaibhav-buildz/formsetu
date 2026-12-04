@@ -56,8 +56,8 @@ export async function POST(req: NextRequest) {
       message: `Local workspace entry prepared for ${email} as ${memberRole}. Email delivery is unavailable.`,
       member: inviteRecord,
     })
-  } catch (caughtError) {
-    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+  } catch  {
+    
     console.error("Request operation failed")
     return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }

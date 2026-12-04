@@ -6,20 +6,7 @@ import { createClient } from "@/lib/supabase"
 import { Card } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import {
-  FileText,
-  Search,
-  CheckCircle2,
-  Clock,
-  XCircle,
-  Award,
-  Sparkles,
-  ArrowRight,
-  ExternalLink,
-  Loader2,
-  ShieldCheck,
-  Mail,
-} from "lucide-react"
+import { FileText, Search, CheckCircle2, Clock, XCircle, Award, Sparkles, ArrowRight, ExternalLink, Loader2, Mail } from "lucide-react"
 
 interface SubmissionItem {
   id: string

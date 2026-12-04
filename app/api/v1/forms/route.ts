@@ -132,43 +132,11 @@ export async function POST(req: NextRequest) {
     const userId = existingForm.user_id
     const formSlug = nanoid(10)
 
-    const { data: newForm, error: formError } = await supabaseAdmin
-      .from("forms")
-      .insert([
-        {
-          user_id: userId,
-          title: title.trim(),
-          description: description || "",
-          slug: formSlug,
-          status: "draft",
-          settings: {
-            ...settings,
-            createdViaApi: true,
-            developer_api_key: token,
-          },
-        },
-      ])
-      .select()
-      .single()
-
-    if (formError || !newForm) {
-      return NextResponse.json({ error: formError?.message || "Failed to create form" }, { status: 500 })
-    }
-
-    // Insert questions if provided
-    if (Array.isArray(questions) && questions.length > 0) {
-      const questionRows = questions.map((q, idx) => ({
-        form_id: newForm.id,
-        title: q.title || `Question ${idx + 1}`,
-        type: q.type || "short_text",
-        required: Boolean(q.required),
-        options: q.options || [],
-        position: idx,
-        settings: q.settings || {},
-      }))
-
-      await supabaseAdmin.from("questions").insert(questionRows)
-    }
+    const { data: newForm, error: formError } = await supabaseAdmin.rpc("formsetu_create_form", {
+      p_form: { user_id: userId, title: title.trim(), description, slug: formSlug, status: "draft", settings: { ...settings, createdViaApi: true, developer_api_key: token } },
+      p_questions: questions.map(q => ({ ...q, type: q.type || "short_text" })),
+    })
+    if (formError || !newForm) return NextResponse.json({ error: "Unable to create form" }, { status: 503 })
 
     return NextResponse.json({
       success: true,

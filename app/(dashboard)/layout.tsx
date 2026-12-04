@@ -12,12 +12,8 @@ export default function DashboardLayout({
   children: React.ReactNode
 }) {
   const pathname = usePathname()
-  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
-
-  // Close mobile drawer on route change
-  React.useEffect(() => {
-    setMobileMenuOpen(false)
-  }, [pathname])
+  const [menuPath, setMenuPath] = React.useState<string | null>(null)
+  const mobileMenuOpen = menuPath === pathname
 
   const navItems = [
     { name: "Dashboard", href: "/dashboard" },
@@ -33,7 +29,7 @@ export default function DashboardLayout({
           variant="ghost"
           size="icon"
           className="md:hidden h-8 w-8 text-muted-foreground"
-          onClick={() => setMobileMenuOpen(false)}
+          onClick={() => setMenuPath(null)}
         >
           <X className="h-4 w-4" />
         </Button>
@@ -71,7 +67,7 @@ export default function DashboardLayout({
         <div className="fixed inset-0 z-50 flex md:hidden">
           <div
             className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity"
-            onClick={() => setMobileMenuOpen(false)}
+            onClick={() => setMenuPath(null)}
           />
           <aside className="relative z-50 w-64 h-full border-r border-border bg-secondary py-6 flex flex-col justify-between overflow-y-auto shadow-xl">
             {navContent}
@@ -88,7 +84,7 @@ export default function DashboardLayout({
               variant="ghost"
               size="icon"
               className="h-9 w-9 text-muted-foreground hover:text-foreground"
-              onClick={() => setMobileMenuOpen(true)}
+              onClick={() => setMenuPath(pathname)}
               aria-label="Open menu"
             >
               <Menu className="h-5 w-5" />
