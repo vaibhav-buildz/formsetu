@@ -45,23 +45,12 @@ interface SharedFolder {
   formCount: number
 }
 
-const DEFAULT_MEMBERS: Member[] = [
-  {
-    id: "mem-owner",
-    email: "owner@workspace.io",
-    role: "Admin",
-    status: "Active",
-    invitedAt: "2026-08-01",
-  },
-]
+const DEFAULT_MEMBERS: Member[] = []
+const DEFAULT_FOLDERS: SharedFolder[] = []
 
-const DEFAULT_FOLDERS: SharedFolder[] = [
-  { id: "f-1", name: "Campus Admissions 2026", color: "bg-blue-500", formCount: 3 },
-  { id: "f-2", name: "Hiring & Recruitment", color: "bg-emerald-500", formCount: 2 },
-  { id: "f-3", name: "Customer Feedback & NPS", color: "bg-purple-500", formCount: 4 },
-]
-
-export function TeamWorkspaceModal() {
+export function TeamWorkspaceModal({ userId }: { userId: string }) {
+  const membersKey = `formsetu_workspace_members:${userId}`
+  const foldersKey = `formsetu_workspace_folders:${userId}`
   const [open, setOpen] = React.useState(false)
   const [members, setMembers] = React.useState<Member[]>(DEFAULT_MEMBERS)
   const [folders, setFolders] = React.useState<SharedFolder[]>(DEFAULT_FOLDERS)
@@ -80,25 +69,25 @@ export function TeamWorkspaceModal() {
     setOpen(nextOpen)
     if (!nextOpen) return
     try {
-      const savedMembers = localStorage.getItem("formsetu_workspace_members")
-      if (savedMembers) setMembers(JSON.parse(savedMembers))
+      const savedMembers = localStorage.getItem(membersKey)
+      setMembers(savedMembers ? JSON.parse(savedMembers) : DEFAULT_MEMBERS)
 
-      const savedFolders = localStorage.getItem("formsetu_workspace_folders")
-      if (savedFolders) setFolders(JSON.parse(savedFolders))
+      const savedFolders = localStorage.getItem(foldersKey)
+      setFolders(savedFolders ? JSON.parse(savedFolders) : DEFAULT_FOLDERS)
     } catch {}
   }
 
   const saveMembers = (updated: Member[]) => {
     setMembers(updated)
     try {
-      localStorage.setItem("formsetu_workspace_members", JSON.stringify(updated))
+      localStorage.setItem(membersKey, JSON.stringify(updated))
     } catch {}
   }
 
   const saveFolders = (updated: SharedFolder[]) => {
     setFolders(updated)
     try {
-      localStorage.setItem("formsetu_workspace_folders", JSON.stringify(updated))
+      localStorage.setItem(foldersKey, JSON.stringify(updated))
     } catch {}
   }
 
@@ -188,7 +177,7 @@ export function TeamWorkspaceModal() {
             <div>
               <DialogTitle className="text-xl font-bold">Team Workspace</DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
-                Collaborate with team members across shared form folders with role-based permissions.
+                Plan folders and roles locally for this account. Changes stay in this browser; shared access and invitation delivery are unavailable.
               </DialogDescription>
             </div>
           </div>
@@ -202,7 +191,7 @@ export function TeamWorkspaceModal() {
             </TabsTrigger>
             <TabsTrigger value="folders" className="gap-2">
               <Folder className="w-4 h-4" />
-              <span>Shared Folders ({folders.length})</span>
+              <span>Local Folders ({folders.length})</span>
             </TabsTrigger>
           </TabsList>
 
