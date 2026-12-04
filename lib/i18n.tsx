@@ -1,6 +1,6 @@
 "use client"
 
-import React, { createContext, useContext, useSyncExternalStore, ReactNode } from "react"
+import React, { createContext, useContext, useSyncExternalStore, useEffect, ReactNode } from "react"
 
 export type Language = "en" | "hi"
 
@@ -178,6 +178,7 @@ const serverLanguage = (): Language => "en"
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const language = useSyncExternalStore(subscribeLanguage, readLanguage, serverLanguage)
+  useEffect(() => { document.documentElement.lang = language }, [language])
   const setLanguage = (lang: Language) => {
     memoryLanguage = lang
     try { localStorage.setItem("formsetu_lang", lang) } catch {}

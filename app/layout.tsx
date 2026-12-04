@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter, Fraunces } from 'next/font/google';
 import './globals.css';
 import { PwaRegister } from '@/components/providers/PwaRegister';
+import { I18nProvider } from '@/lib/i18n';
 
 const inter = Inter({ 
   subsets: ['latin'],
@@ -29,7 +30,7 @@ export default function RootLayout({
     <html lang="en" className="h-full" suppressHydrationWarning>
       <body className={`${inter.variable} ${fraunces.variable} h-full antialiased`} suppressHydrationWarning>
         <PwaRegister />
-        {children}
+        <I18nProvider>{children}</I18nProvider>
       </body>
     </html>
   );
