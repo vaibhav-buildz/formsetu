@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server"
 import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
 import { verifyApprovalToken, createApprovalToken } from "@/lib/approval-token"
 import { resend } from "@/lib/email/resend"
+import { escapeHtml } from "@/lib/html"
 
 export async function GET(
   request: Request,
@@ -63,7 +63,8 @@ export async function POST(
       .eq("id", payload.formId)
       .single()
 
-    const metadata = response.metadata || {}
+    const originalMetadata = structuredClone(response.metadata || {})
+    const metadata = structuredClone(originalMetadata)
     if (response.form_id !== payload.formId || metadata.approvals?.currentStage !== payload.stage || metadata.approvals?.status !== "pending") {
       return new Response("This approval is no longer pending", { status: 409 })
     }
@@ -91,9 +92,28 @@ export async function POST(
       approvals.status = "rejected"
     } else {
       // Check if there is a next stage
-      const nextStage = stages.find((s: any) => s.stage === payload.stage + 1)
+      const nextStage = stages.find((s: { stage: number; approverEmail?: string }) => s.stage === payload.stage + 1)
       if (nextStage && nextStage.approverEmail) {
         approvals.currentStage = nextStage.stage
+      } else {
+        approvals.status = "approved"
+        isFinal = true
+      }
+    }
+
+    metadata.approvals = approvals
+    const { data: updated, error: updateError } = await admin
+      .from("responses")
+      .update({ metadata })
+      .eq("id", response.id)
+      .eq("metadata", JSON.stringify(originalMetadata))
+      .select("id")
+      .maybeSingle()
+    if (updateError) return new Response("Unable to save decision", { status: 503 })
+    if (!updated) return new Response("Decision already processed or changed", { status: 409 })
+
+    const nextStage = action === "approve" ? stages.find((s: { stage: number }) => s.stage === payload.stage + 1) : undefined
+    if (nextStage?.approverEmail) {
         // Dispatch email to next approver
         try {
           const origin = new URL(request.url).origin
@@ -128,20 +148,10 @@ export async function POST(
               </div>
             `,
           })
-        } catch (emailErr) {
-          console.error("Failed to notify next approver:", emailErr)
+        } catch {
+          console.error("Request operation failed")
         }
-      } else {
-        approvals.status = "approved"
-        isFinal = true
-      }
     }
-
-    metadata.approvals = approvals
-    await admin
-      .from("responses")
-      .update({ metadata })
-      .eq("id", response.id)
 
     const isApprove = action === "approve"
     const color = isApprove ? "#10b981" : "#ef4444"
@@ -151,11 +161,11 @@ export async function POST(
         : `Stage ${payload.stage} Approved!`
       : "Submission Rejected"
 
-    const message = isApprove
+    const message = escapeHtml(isApprove
       ? isFinal
         ? `All approval stages are complete for "${form?.title || "Form"}".`
         : `Thank you. The submission has now advanced to Stage ${payload.stage + 1}.`
-      : `You have rejected this submission.`
+      : `You have rejected this submission.`)
 
     return new Response(
       `<!DOCTYPE html>
@@ -172,9 +182,9 @@ export async function POST(
             <h1 style="font-size: 22px; font-weight: 700; margin-bottom: 8px; color: #0f172a;">${title}</h1>
             <p style="color: #64748b; font-size: 15px; margin-bottom: 24px;">${message}</p>
             <div style="background: #f1f5f9; padding: 12px; border-radius: 8px; font-size: 13px; color: #475569; text-align: left;">
-              <div><strong>Form:</strong> ${form?.title || "Form"}</div>
+              <div><strong>Form:</strong> ${escapeHtml(form?.title || "Form")}</div>
               <div><strong>Response ID:</strong> ${response.id}</div>
-              <div><strong>Reviewed by:</strong> ${payload.approverEmail}</div>
+              <div><strong>Reviewed by:</strong> ${escapeHtml(payload.approverEmail)}</div>
               <div><strong>Action:</strong> <span style="text-transform: capitalize; color: ${color}; font-weight: 600;">${action}</span></div>
             </div>
           </div>
@@ -182,8 +192,8 @@ export async function POST(
       </html>`,
       { status: 200, headers: { "Content-Type": "text/html" } }
     )
-  } catch (err: any) {
-    console.error("Approval action error:", err)
-    return new Response(`Error: ${err?.message}`, { status: 500 })
+  } catch {
+    console.error("Request operation failed")
+    return new Response("Unable to process approval", { status: 500 })
   }
 }
