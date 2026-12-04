@@ -1,20 +1,10 @@
-import { GoogleGenAI } from "@google/genai"
+import { GoogleGenAI, type GenerateContentConfig } from "@google/genai"
 import { z } from "zod"
 
 const getAiClient = () => {
   return new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY || "AIzaSy_dummy_key_for_build" })
 }
 
-const ai = new Proxy({} as GoogleGenAI, {
-  get(_target, prop, receiver) {
-    const client = getAiClient() as any
-    const value = client[prop]
-    if (typeof value === "function") {
-      return value.bind(client)
-    }
-    return value
-  },
-})
 
 export const questionTypeSchema = z.enum([
   "short_text",
@@ -42,12 +32,13 @@ export const generatedFormSchema = z.object({
 export type GeneratedQuestion = z.infer<typeof generatedQuestionSchema>
 export type GeneratedFormData = z.infer<typeof generatedFormSchema>
 
-export function isQuotaError(err: any): boolean {
+export function isQuotaError(err: unknown): boolean {
   if (!err) return false
-  if (err.status === 429 || err.statusCode === 429 || err.code === 429) {
+  const details = typeof err === "object" ? err as Record<string, unknown> : {}
+  if (details.status === 429 || details.statusCode === 429 || details.code === 429) {
     return true
   }
-  const message = String(err?.message || err?.toString() || "").toUpperCase()
+  const message = String(details.message || err).toUpperCase()
   return (
     message.includes("RESOURCE_EXHAUSTED") ||
     message.includes("QUOTA") ||
@@ -68,11 +59,11 @@ export const MODELS_TO_TRY = Array.from(
   )
 )
 
-export async function callGemini(contents: string, config?: any) {
-  let lastErr: any = null
+export async function callGemini(contents: string, config?: GenerateContentConfig) {
+  let lastErr: unknown = null
   for (const model of MODELS_TO_TRY) {
     try {
-      const res = await ai.models.generateContent({
+      const res = await getAiClient().models.generateContent({
         model,
         contents,
         config,
@@ -139,7 +130,7 @@ Return ONLY valid JSON matching this schema.`
   let parsedRaw: unknown
   try {
     parsedRaw = JSON.parse(cleanJson)
-  } catch (jsonErr) {
+  } catch {
     console.error("JSON parse error from Gemini output:", responseText)
     throw new Error("Failed to parse Gemini response as JSON.")
   }
@@ -290,7 +281,7 @@ export interface ResponseSummaryResult {
 
 export async function summarizeResponsesWithAI(
   formTitle: string,
-  answersList: Record<string, any>[]
+  answersList: Record<string, unknown>[]
 ): Promise<ResponseSummaryResult> {
   if (!process.env.GEMINI_API_KEY) {
     throw new Error("GEMINI_API_KEY is not configured.")
@@ -338,7 +329,7 @@ Return ONLY valid JSON matching this structure:
 // -------------------------------------------------------------
 export async function generatePersonaReportWithAI(
   personaPrompt: string,
-  answers: Record<string, any>,
+  answers: Record<string, unknown>,
   formTitle: string
 ): Promise<string> {
   if (!process.env.GEMINI_API_KEY) {
@@ -368,7 +359,7 @@ Generate a friendly, personalized report directly addressed to the respondent ba
 // 5. AI Spam / Bot Authenticity Scorer
 // -------------------------------------------------------------
 export async function evaluateSpamScoreWithAI(
-  answers: Record<string, any>,
+  answers: Record<string, unknown>,
   ip?: string,
   userAgent?: string
 ): Promise<{ score: number; isFlagged: boolean; reason: string }> {
