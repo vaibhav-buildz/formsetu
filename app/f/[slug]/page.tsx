@@ -1,6 +1,6 @@
 import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
 import { PublicFormFill } from "@/components/form-builder/PublicFormFill"
-import { publicFormSettings } from "@/lib/public-form"
+import { publicFormSettings, publicQuestion } from "@/lib/public-form"
 import { notFound } from "next/navigation"
 
 export const dynamic = "force-dynamic"
@@ -100,7 +100,7 @@ export default async function PublicFormPage({
   return (
     <PublicFormFill
       form={{ id: form.id, title: form.title, description: form.description, slug: form.slug, settings: publicFormSettings(form.settings) }}
-      questions={questions || []}
+      questions={(questions || []).map(publicQuestion)}
       initialResponseCount={initialResponseCount}
     />
   )

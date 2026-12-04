@@ -2,9 +2,16 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { formAccessProof, verifyFormAccess } from '../lib/form-access.ts'
 import { createApprovalToken, verifyApprovalToken } from '../lib/approval-token.ts'
-import { publicFormSettings } from '../lib/public-form.ts'
+import { publicFormSettings, publicQuestion } from '../lib/public-form.ts'
 
 process.env.SUPABASE_SERVICE_ROLE_KEY = 'isolated-regression-key'
+
+test('public question projection removes unknown internal fields and nested settings', () => {
+  const value = publicQuestion({ id: 'q', title: 'Visible', type: 'short_text', position: 0, required: true, internal_token: 'secret', settings: { placeholder: 'Your answer', providerKey: 'secret' }, rules: [{ ifQuestionId: 'other', operator: 'equals', value: 'yes', action: 'show', auditEmail: 'secret' }] })
+  assert.equal(JSON.stringify(value).includes('secret'), false)
+  assert.equal(value.settings.placeholder, 'Your answer')
+  assert.equal(value.rules[0].value, 'yes')
+})
 
 test('password proof is scoped to form and password version and expires', () => {
   const proof = formAccessProof('form-a', 'hash-a')
