@@ -1,3 +1,4 @@
+import { escapeHtml } from '../lib/html.ts'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { randomInt } from 'node:crypto'
@@ -18,7 +19,7 @@ function loadRoute(name, state) {
     from(table) {
       const chain = new Proxy({}, { get(_target, method) {
         if (method === 'then') return resolve => resolve(table === 'forms'
-          ? { data: { id: 'fixture-form', title: 'Fixture', status: 'published', settings: {} }, error: null }
+          ? { data: { id: 'fixture-form', title: state.title || 'Fixture', status: 'published', settings: {} }, error: null }
           : state.result)
         return (...args) => {
           if (method === 'insert') state.insert = args[0]
@@ -35,6 +36,7 @@ function loadRoute(name, state) {
     'next/headers': { cookies: async () => ({ getAll: () => [] }) },
     'next/server': { NextResponse: { json: (body, options) => Response.json(body, options) } },
     zod: { z },
+    '@/lib/html': { escapeHtml },
     '@/lib/otp': { otpVerifier, matchesOtp },
     '@/lib/form-access': { formAccessProof },
     '@/lib/email/resend': { resend: { emails: { send: async payload => {
@@ -90,4 +92,13 @@ test('OTP verification database failure is opaque', async () => {
   assert.equal(response.status, 400)
   assert.equal((await response.text()).includes('SECRET_DATABASE_DETAIL'), false)
   assert.equal(route.logs.join('').includes('123456'), false)
+})
+
+
+test('OTP emails escape stored form titles', async () => {
+  const state = { title: '<img src=x onerror=alert(1)>', result: { error: null } }
+  const route = loadRoute('send-otp', state)
+  assert.equal((await route.post({ email: 'private-fixture@example.invalid' })).status, 200)
+  assert.equal(state.email.html.includes('<img'), false)
+  assert.ok(state.email.html.includes('&lt;img'))
 })

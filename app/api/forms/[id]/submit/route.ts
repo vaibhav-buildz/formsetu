@@ -1,3 +1,4 @@
+import { escapeHtml } from "@/lib/html"
 import { certificateDownload } from "@/lib/certificate-access"
 import { validateSubmissionAnswers } from "@/lib/form-validation"
 import { dispatchWebhook } from "@/lib/webhook"
@@ -289,7 +290,7 @@ export async function POST(
             }
           }
 
-          const origin = new URL(req.url).origin
+          const origin = process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL).origin : new URL(req.url).origin
           const responseUrl = `${origin}/dashboard/forms/${form.id}/responses`
           const submittedAt = formatDateTimeDDMMYYYY(new Date())
 
@@ -316,7 +317,7 @@ export async function POST(
     }
 
     // Send confirmation email to respondent if verified email is present
-    const targetRespondentEmail = verifiedRespondentEmail || (typeof respondent_email === "string" ? respondent_email.trim() : null)
+    const targetRespondentEmail = verifiedRespondentEmail
     if (targetRespondentEmail && process.env.RESEND_API_KEY) {
       try {
         const { data: formQuestions } = await supabase
@@ -421,7 +422,7 @@ export async function POST(
         const stages = form.settings.approvalWorkflow.stages || []
         const stage1 = stages[0]
         if (stage1 && stage1.approverEmail) {
-          const origin = new URL(req.url).origin
+          const origin = process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL).origin : new URL(req.url).origin
           const approveToken = createApprovalToken({
             responseId: response.id,
             formId: form.id,
@@ -451,7 +452,7 @@ export async function POST(
             html: `
               <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
                 <h2 style="color: #0f172a;">New Submission Awaiting Your Approval</h2>
-                <p>A new response has been submitted for <strong>${form.title}</strong>.</p>
+                <p>A new response has been submitted for <strong>${escapeHtml(form.title)}</strong>.</p>
                 <div style="margin: 24px 0;">
                   <a href="${origin}/api/approvals/${approveToken}?action=approve" style="background-color: #10b981; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold; margin-right: 12px; display: inline-block;">Approve</a>
                   <a href="${origin}/api/approvals/${rejectToken}?action=reject" style="background-color: #ef4444; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Reject</a>

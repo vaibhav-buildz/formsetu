@@ -1,3 +1,4 @@
+import { escapeHtml } from "@/lib/html"
 import { randomInt } from "node:crypto"
 import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
 import { NextResponse } from "next/server"
@@ -98,7 +99,7 @@ export async function POST(
       <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto; padding: 20px; border: 1px solid #e5e7eb; border-radius: 8px;">
         <h2 style="color: #111827; margin-bottom: 8px;">Verify your email address</h2>
         <p style="color: #4b5563; font-size: 14px; margin-bottom: 20px;">
-          You requested an email verification code to respond to <strong>${form.title || "the form"}</strong>.
+          You requested an email verification code to respond to <strong>${escapeHtml(form.title || "the form")}</strong>.
         </p>
         <div style="background-color: #f3f4f6; padding: 16px; text-align: center; border-radius: 8px; font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #1f2937; margin-bottom: 20px;">
           ${code}
