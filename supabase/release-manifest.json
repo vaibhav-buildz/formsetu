@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "productionApplicationAuthorized": false,
+  "baseline": "Existing production schema must pass administrator review; do not apply supabase/tests fixtures",
+  "migrations": [
+    {
+      "file": "202612040001_atomic_operations.sql",
+      "sha256": "3a06b0f9edf76d59bc1ede08d89e169c736da31805619d16abaf4e735318bcd3"
+    },
+    {
+      "file": "202612040002_atomic_form_creation.sql",
+      "sha256": "fe9c4185bb91a5f41aa3b274b068622c1e31d379620ac559efd2060e879b483e"
+    },
+    {
+      "file": "202612050001_verification_rate_limits.sql",
+      "sha256": "4e6a0604cb72e4c3a9167b8420efab53c8ecb0ca1c8cc98f2827a5a93f1ca6bb"
+    },
+    {
+      "file": "202612050002_atomic_analytics.sql",
+      "sha256": "2f0d5642d03947e3502ef1f4415a4ec8c8b83f5a69f0ab9916b7153977ee5175"
+    },
+    {
+      "file": "202612050003_atomic_booking.sql",
+      "sha256": "eb88e659ff722430667423c28126861eb4630160a227256deaa66e76e9beb0dd"
+    },
+    {
+      "file": "202612050004_atomic_upload_metadata.sql",
+      "sha256": "93e4d8cb76a9039fb6cf8f0952544ef74292bf8806151b491ad8cd112a6cc103"
+    },
+    {
+      "file": "202612050005_private_certificates.sql",
+      "sha256": "767e32e9afcc5d8ae1518625cd705923d3ca307f57410be2f73d3577be5d1d2b"
+    },
+    {
+      "file": "202612050006_atomic_snapshot.sql",
+      "sha256": "5b8d806a227f6e3551f9ac9e0fe78ea16a67defb960eff7b8cebf50ed62d14bb"
+    },
+    {
+      "file": "202612050007_atomic_response_metadata.sql",
+      "sha256": "fc7b1a6f1cabd95cf133361fc3bb2f4d4536b2234a9f41378596eae90def7f38"
+    }
+  ]
+}
