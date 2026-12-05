@@ -48,7 +48,7 @@ Optional live-provider commands are `npm run test:live:ai` and `npm run test:liv
 
 ## Production schema review prerequisite
 
-An authorized administrator can privately obtain a schema-only export, for example `supabase db dump --linked --schema public,storage --file schema-review.sql`, then compare tables, SQL types, foreign keys/cascades, indexes, grants, functions, RLS and storage configuration with the candidate. Validate it in a separate disposable project before requesting rollout approval. OpenAPI column metadata alone cannot establish these policies or constraints. No production schema export, reset, migration or data read was performed here.
+An authorized administrator can privately obtain a schema-only export, for example `supabase db dump --remote --schema public,storage --file coverage/formsetu-audit/schema-review.sql`, then compare tables, SQL types, foreign keys/cascades, indexes, grants, functions, RLS and storage configuration with the candidate. Validate it in a separate disposable project before requesting rollout approval. OpenAPI column metadata alone cannot establish these policies or constraints. No production schema export, reset, migration or data read was performed here.
 
 
 ## Phase 3 infrastructure review ? 5 December 2026
@@ -58,3 +58,12 @@ Read-only production metadata reconfirmed seven missing RPCs. Production policie
 Fresh legacy public smoke: 12/13. New `--candidate-contract` smoke: 11/14, correctly failing worker 404, old portal 400 versus required 401, and absent CSP. The candidate provides these behaviors locally; exact live commit needs Vercel verification. Both isolated restore rehearsals failed on managed realtime/Vault permissions, so recovery is still unverified. No production writes, push, merge or deploy occurred. F05/F26/F28/F32 remain partial. **NOT PRODUCTION READY.**
 
 See [REMEDIATION_REPORT.md](REMEDIATION_REPORT.md) for schema differences, exact new commits and verification; [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md) contains the consolidated access checklist, rollout order, downtime risks and rollback requirements.
+
+
+## Phase 4 update - 5 December 2026
+
+Local full-database recovery now passes with synthetic nonempty data, exact function/owner/ACL/RLS/catalog comparison, restored cross-account role checks and separately checksummed Storage byte backups. Existing local administrator permissions were used; policies were not weakened. This supersedes Phase 3 local restore failures. It is a same-cluster rehearsal, not hosted production recovery or a new Auth/Storage service acceptance test. Official CLI split backups also succeeded locally.
+
+Supabase CLI is unauthenticated; Vercel CLI is logged out; project linkage and required secure access settings remain absent. Enforced read-only production catalog export is blocked, exit 2. No new production audit/preflight or repeated public smoke was claimed. The last candidate smoke result remains 11/14; exact deployed commit/configuration is unverified. Database-first compatibility is unsafe to assume: old main writes duplicate file metadata and serves public certificates. F05/F26/F28/F32 remain partial. **NOT PRODUCTION READY.**
+
+See [REMEDIATION_REPORT.md](REMEDIATION_REPORT.md) for scope, checksums and new commits, and [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md) for precise access commands and coordinated release/recovery gates. No cloud writes, push, merge or deployment occurred.

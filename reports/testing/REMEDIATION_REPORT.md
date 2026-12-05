@@ -119,3 +119,45 @@ The report-update commit is recorded in the final response because a commit cann
 - `b1f01132f54a8ab925188c167e399d2e0457c5f6` ? candidate smoke requires portal 401 and CSP; fresh deployed check correctly reports 11 PASS and three FAIL (worker, portal contract, CSP), exit 1. Lint/types pass. This replaces neither historical legacy counts nor the passing local candidate startup evidence.
 
 After both scratch databases/dumps were removed, `npm run test:db` passed again (23/23), confirming the source isolated stack remained usable. Report-link and exact smoke-count validation passed; final migration-manifest verification passed.
+
+
+## Phase 4 access and recovery status - 5 December 2026
+
+**NOT PRODUCTION READY.** Local full-database recovery now passes without changing policies or privileges. Hosted production recovery and production catalog/deployment verification remain blocked on authorized access. Phase 3 restore failures below are historical and superseded only for the local recovery scope.
+
+Official Supabase CLI 3.5.0 `projects list` failed with AccessTokenRequiredError. Vercel CLI 68.6.0 `whoami` reported logged out. Neither CLI was on PATH; pinned temporary packages were used, without changing dependencies. No project ref/link or Vercel project link was present. The checked CLI token files and secure environment names were absent. The production catalog exporter attempted an enforced read-only query and exited 2 because access is unavailable. No production catalog/preflight success is claimed. The last confirmed production metadata still has seven missing RPCs; production grants, policies, indexes, constraints, compatibility and exact live commit remain unknown. No redundant application regression or public smoke run was performed in Phase 4.
+
+### Successful local recovery evidence
+
+`node scripts/rehearse-local-recovery.mjs` passed all three checks. It creates a synthetic confirmed identity, published form, file question, response and two stored files; dumps with the existing local `supabase_admin` role; restores to a new `template0` database in one transaction; and preserves owners, grants, policies and triggers. No `--no-owner`, `--no-privileges`, disabled policy, changed role privilege or disabled-trigger workaround is used. SQL ACL array order is normalized by grantor, grantee, privilege and grant option; destination database name is the only catalog identity normalized. Data hashes across 13 public/Auth/Storage tables, relevant catalog/constraint/index/bucket metadata, table owners/ACLs, non-internal triggers and all public/Auth/Storage function definitions/owners/ACLs matched. Owner and foreign-identity visibility were checked under the actual authenticated role on the restored database. The restored catalog also passed the prepared security verifier. Lint/types passed.
+
+The earlier failures were caused by restoring managed internals as `postgres`, which is not a superuser in this local Supabase stack. `supabase_admin` is the existing local managed administrator; its permissions were not altered. This same-cluster rehearsal reuses existing cluster roles, binaries and encryption context. It does not prove a hosted cross-project restore, independent key recovery, restored Auth API login, or Storage API object restoration on a new project. Two synthetic Storage byte backups were separately checksummed and read back from disk; they were not uploaded to a new Storage service. Those scope limits remain release prerequisites.
+
+The scratch databases and synthetic source identity/files were cleaned; the source recovery-user count was zero. The final local archive, snapshots, synthetic byte backups and private logs remain ignored under `coverage/formsetu-audit/recovery/`. They can contain local Auth hashes and security-sensitive metadata; never commit or share them in chat. Final local archive SHA-256: 8714bc9028623eb3af32a188d42fbbbf219473f7c49413760976f0ac21c2df37. Catalog SHA-256: 2ed004e85dbd52224380e99950975a786d72b22b990edff1b6d571fe4baa9ec2. Both synthetic byte backups have SHA-256 da04d1ed883eab9ed9d00bc7539b741b064d942a96a493221790aaa2af4b1d50.
+
+Official CLI local role/schema/data split exports also exited 0, with checksums recorded in `provider-backup-checksums.json`. The CLI excludes managed schema definitions and Vault data by design. Its application schema dump alone does not preserve custom Auth/Storage policies; obtain those definitions from the catalog and reviewed migration source. This split backup was created successfully; it has not been certified as a complete hosted restore.
+
+### Access and next steps
+
+Use the consolidated Phase 4 commands in [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md). The official CLI exporter is `node scripts/export-release-catalog.mjs`; `--local` is its verified disposable-stack route. It strips only the prepared transaction wrapper because CLI `--read-only` rejects BEGIN, and retains the CLI-enforced read-only transaction. It normalizes the CLI's JSON result into the prepared verifier's catalog shape. Credentials remain in official CLI auth or secure local environment configuration; no secret value is printed.
+
+### Cutover compatibility findings
+
+The exact deployed source is unavailable, so compatibility with it is not established. Review against local `main` found concrete hazards: its response handler manually inserts file_uploads after creating a response, while migration 202612050004 adds the same metadata through a trigger; migration 202612050005 makes certificates private while that handler still issues permanent public URLs. Depending on production constraints, the overlap can duplicate metadata or reject the second insert. Existing objects without valid references can be rejected on new writes. Old full-settings/full-metadata updates can overwrite candidate updates during overlapping versions. The old application also does not use the new quota/idempotency/rate RPCs, so merely installing them does not secure its submission path.
+
+Treat database-first rollout as unsafe until the exact deployed artifact is reviewed in a disposable copy. A coordinated write freeze must cover application requests, direct Supabase client writes and background/integration writers, and drain in-flight requests. Its enforcement mechanism must be designed and tested against the actual project before scheduling release; a maintenance banner alone is insufficient. Never reopen certificate buckets to make an old rollback appear successful. Introducing an independent signing secret also requires handling existing approval links and expiring/reissuing short-lived OTP proofs.
+
+### Feature and release state
+
+F05 (OAuth), F26 (shared collaboration), F28 (real mailbox/domain/customer webhook), and F32 (physical dictation) remain partial. Prior independent callback/language/local-folder/PDF/vendor-fixture checks are retained, not repeated. OAuth needs configured providers/test accounts; physical dictation needs microphone/browser interaction; real recipient delivery needs authorized destinations. Shared backend roles/invitations are unimplemented and need an explicit release-scope decision or separate implementation. Run owner/non-owner/anonymous RPC and Storage tests after migration on a disposable production-schema copy, and authenticated workflows after candidate deployment using approved disposable identities. Production writes/tests still require explicit approval.
+
+New verified commits before this report update:
+
+- `80c1e61fce57724a57b6d2e2cb9f60ff0ded058d` - test(recovery): preserve full local Supabase data and permissions
+- `f9d9b1f357c1b129de9ae9cca9d01cad952e447d` - chore(db): export production catalog through enforced read-only CLI
+
+The final documentation commit is recorded in the final response. Nothing was pushed, merged, deployed or changed in production. Unrelated `debug.log` is preserved.
+
+### Verified mixed-version counterexamples
+
+`node scripts/test-release-cutover.mjs` reproduced all three hazards against the real isolated candidate database: two stale count checks followed by old-style direct inserts exceeded quota; the old manual file metadata insert duplicated the trigger row; an old public certificate URL failed while signed download succeeded. These are successful hazard reproductions, not compatibility passes. Fixtures were cleaned, lint/types passed. Commit: `0a8ad7e4883c0faef6faa85fc1cf3b6fef52d130`. The actual deployed artifact still requires inspection.

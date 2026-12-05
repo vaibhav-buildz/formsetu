@@ -11,3 +11,5 @@ The 41 applicable feature groups have 37 scoped local passes and four partial gr
 See [the consolidated remediation report](reports/testing/REMEDIATION_REPORT.md) for every milestone commit, [the final test report](reports/testing/FINAL_TEST_REPORT.md) for exact verification and [release readiness](reports/testing/RELEASE_READINESS_REPORT.md) for blockers.
 
 Phase 3 added a verified catalog/privilege audit, immutable migration inventory and local compatibility preflight. Fresh cloud checks reconfirm the seven missing RPCs and worker 404. Production catalog/Vercel access and successful provider-supported restore remain blocked. See the consolidated report and deployment checklist for exact operator steps.
+
+Phase 4: successful full local recovery supersedes the earlier local permission failures. Hosted recovery, production schema/deployment verification and four partial feature groups remain open. Official CLIs report unauthenticated/logged out. See the consolidated report and Phase 4 operator checklist for exact setup and cutover instructions.
