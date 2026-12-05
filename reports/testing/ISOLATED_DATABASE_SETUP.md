@@ -36,3 +36,11 @@ Recovery archive/checksums and exact scope are in REMEDIATION_REPORT.md. Local s
 ## Collaboration checks
 
 Apply migration 11 in manifest order on the disposable database. Run `node scripts/test-form-collaboration.mjs` for isolated role and invitation coverage. The full coordinator runs that check and the Team Workspace browser workflow. The production-contract runner also exercises all eleven migrations in a separate scratch database.
+
+### Windows recovery preparation
+
+The host reports Windows Home Single Language, x64, build 26300 (26H2). C: has 65.3 GiB free and D: has 209.3 GiB free. Docker Desktop uses WSL2 and reports `/var/lib/docker` as its data root. That filesystem has not been verified to reside on encrypted storage. Keep the existing Docker engine and its workloads in place. Validate any separate recovery engine or volume arrangement with synthetic data, including encrypted database and object paths, and check temporary files, logs and dumps before importing production data.
+
+The official VeraCrypt 1.26.31 x64 MSI passed Windows Authenticode verification for IDRIX SARL. Observed SHA-256: `6B0DBCC1D6910EC9F045689DD29172B4AE825B5FDCDAE1A2D5F1E5B692782265`. This is a locally measured digest. The elevated installer launched and completion was still pending at the last check. Container creation requires local private password entry. Use the VeraCrypt wizard to create a standard encrypted file container at `D:\FormSetu-Recovery.hc`, with AES, SHA-512, NTFS and an initial 10 GiB allocation, then mount as R:. This is provisional capacity until the backup, object export and restored-stack footprint are measured. Do not select any physical drive or partition in the creation wizard.
+
+The FormSetu session pooler resolves over IPv4 and TCP connects. A credential-free PostgreSQL TLS handshake failed certificate validation with `SELF_SIGNED_CERT_IN_CHAIN` using the current client trust store. This probe did not test authentication. Retrieve the official CA from FormSetu Dashboard > Database Settings > SSL Configuration and use hostname and CA validation for the read-only probe. Git exclusion is confirmed for `.env.recovery`. No production data was exported or restored.
