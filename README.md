@@ -75,7 +75,7 @@ FormSetu features a signature **Saffron & Sandstone** visual design system:
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js 18+ or 20+
+- Node.js 24.x (the verification scripts use native TypeScript support)
 - Supabase Account & Project
 - Google Gemini API Key
 
@@ -87,6 +87,7 @@ Create a `.env.local` file in the root directory with the following environment 
 NEXT_PUBLIC_SUPABASE_URL=your_supabase_url
 NEXT_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
 SUPABASE_SERVICE_ROLE_KEY=your_supabase_service_role_key
+APPROVAL_SIGNING_SECRET=your_independent_random_signing_secret
 
 GEMINI_API_KEY=your_gemini_api_key
 GEMINI_MODEL=gemini-3.6-flash
@@ -140,3 +141,7 @@ node scripts/test-rename-formsetu.js
 ## 📄 License
 
 This project is licensed under the MIT License.
+
+## Release verification
+
+Run `npm ci`, `npm run lint`, `npm run typecheck`, `npm run test:unit`, and `npm run build`. The CI workflow runs these checks without production credentials. Database and browser checks require the disposable local stack described in [ISOLATED_DATABASE_SETUP.md](reports/testing/ISOLATED_DATABASE_SETUP.md). The inferred test schema is not a production baseline. Production migrations, RLS and storage policies require review against the actual project before release. See [RELEASE_READINESS_REPORT.md](reports/testing/RELEASE_READINESS_REPORT.md) for the current verdict and blockers.
