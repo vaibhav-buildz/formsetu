@@ -60,7 +60,7 @@ export default async function DashboardPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-          <TeamWorkspaceModal key={user.id} userId={user.id} />
+          <TeamWorkspaceModal key={user.id} userId={user.id} forms={forms || []} />
           <TemplatesModalButton />
           <GenerateWithAIButton />
           <CreateFormButton />
@@ -73,7 +73,7 @@ export default async function DashboardPage() {
             No forms yet. Create your first form, generate one with AI, or pick from our ready-made templates.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3">
-            <TeamWorkspaceModal key={user.id} userId={user.id} />
+            <TeamWorkspaceModal key={user.id} userId={user.id} forms={forms || []} />
             <TemplatesModalButton />
             <GenerateWithAIButton />
             <CreateFormButton />

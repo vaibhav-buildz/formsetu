@@ -33,7 +33,7 @@ try {
   for p in select * from pg_policies where schemaname='public' or (schemaname='storage' and tablename='objects') loop execute format('drop policy %I on %I.%I',p.policyname,p.schemaname,p.tablename); end loop;
   for p in select oid::regprocedure::text signature from pg_proc where pronamespace='public'::regnamespace and (proname like 'formsetu_%' or proname like 'test_%') loop execute 'drop function if exists '||p.signature||' cascade'; end loop;
  end $$;
- drop table if exists public.file_uploads,public.email_otp_verifications,public.questions,public.responses,public.org_profiles,public.profiles,public.formsetu_submission_keys,public.formsetu_rate_limits,public.forms cascade;`)
+ drop table if exists public.form_invitations,public.form_memberships,public.file_uploads,public.email_otp_verifications,public.questions,public.responses,public.org_profiles,public.profiles,public.formsetu_submission_keys,public.formsetu_rate_limits,public.forms cascade;`)
  await sql(await readFile('supabase/tests/production-contract.sql','utf8'))
  await sql(`insert into public.forms(id,user_id,title,slug,status) values('${form}','${users[0]}','Synthetic schema fixture','${suffix}','published');
  insert into public.questions(id,form_id,title,type,position) values('${question}','${form}','Test answer','short_text',0);
