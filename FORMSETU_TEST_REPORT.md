@@ -13,3 +13,5 @@ See [the consolidated remediation report](reports/testing/REMEDIATION_REPORT.md)
 Phase 3 added a verified catalog/privilege audit, immutable migration inventory and local compatibility preflight. Fresh cloud checks reconfirm the seven missing RPCs and worker 404. Production catalog/Vercel access and successful provider-supported restore remain blocked. See the consolidated report and deployment checklist for exact operator steps.
 
 Phase 4: successful full local recovery supersedes the earlier local permission failures. Hosted recovery, production schema/deployment verification and four partial feature groups remain open. Official CLIs report unauthenticated/logged out. See the consolidated report and Phase 4 operator checklist for exact setup and cutover instructions.
+
+Authenticated Vercel update: actual production is main ac061e4 on Node 24.x; code parity explains all three smoke differences. Missing Production canonical URL/signing/mail configuration and empty Preview configuration are confirmed. Supabase CLI authentication still needs completion; no production SQL audit or migration has run.

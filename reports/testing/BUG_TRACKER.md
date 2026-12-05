@@ -40,3 +40,8 @@ Local full-database recovery now passes with synthetic nonempty data, exact func
 Supabase CLI is unauthenticated; Vercel CLI is logged out; project linkage and required secure access settings remain absent. Enforced read-only production catalog export is blocked, exit 2. No new production audit/preflight or repeated public smoke was claimed. The last candidate smoke result remains 11/14; exact deployed commit/configuration is unverified. Database-first compatibility is unsafe to assume: old main writes duplicate file metadata and serves public certificates. F05/F26/F28/F32 remain partial. **NOT PRODUCTION READY.**
 
 See [REMEDIATION_REPORT.md](REMEDIATION_REPORT.md) for scope, checksums and new commits, and [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md) for precise access commands and coordinated release/recovery gates. No cloud writes, push, merge or deployment occurred.
+
+
+### Authenticated Vercel update
+
+Vercel is now authenticated and linked to existing FormSetu. Production is proven to run main `ac061e4` on Node 24.x; the worker/portal/CSP failures are deployed-code parity gaps. Production lacks NEXT_PUBLIC_APP_URL, APPROVAL_SIGNING_SECRET and RESEND_API_KEY. Preview has no variables, and its recorded build fails with `supabaseUrl is required`. Four READY production artifacts exist; database compatibility is still a rollback gate. The bounded 5-minute runtime query returned no records; the 1-hour window exceeds plan retention. Supabase CLI login is still blocked after a reported login error and a fresh flow is pending. No production mutation occurred. See REMEDIATION_REPORT.md for complete authenticated evidence. **NOT PRODUCTION READY.**

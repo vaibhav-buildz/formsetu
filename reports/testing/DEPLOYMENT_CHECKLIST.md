@@ -57,7 +57,7 @@ Record the prior deployment and database schema/version before cutover. If write
 
 ## Phase 4: establish access and execute a controlled release
 
-Current access checks: Supabase CLI 3.5.0 returns AccessTokenRequiredError; Vercel CLI 68.6.0 reports logged out. Neither executable is globally installed/on PATH, but both official packages run through npx. No Supabase project ref or `.vercel/project.json` link was found. No configured `SUPABASE_ACCESS_TOKEN`, `DATABASE_URL`, `SUPABASE_DB_URL`, `SUPABASE_DB_PASSWORD`, `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`, or `VERCEL_ORG_ID` was detected. Authentication and linkage are separate; neither has been established automatically.
+Initial access checks (Vercel findings are superseded below): Supabase CLI 3.5.0 returns AccessTokenRequiredError; Vercel CLI 68.6.0 reports logged out. Neither executable is globally installed/on PATH, but both official packages run through npx. No Supabase project ref or `.vercel/project.json` link was found. No configured `SUPABASE_ACCESS_TOKEN`, `DATABASE_URL`, `SUPABASE_DB_URL`, `SUPABASE_DB_PASSWORD`, `VERCEL_TOKEN`, `VERCEL_PROJECT_ID`, or `VERCEL_ORG_ID` was detected. Authentication and linkage are separate; neither has been established automatically.
 
 ### One operator setup checklist
 
@@ -138,3 +138,10 @@ Local reproduction only: `node scripts/rehearse-local-recovery.mjs`. It targets 
 The official Supabase login flow requires its browser verification code in the local CLI terminal; enter it there, never in chat. Interactive login uses `--agent=no --output-format text` because automatic agent JSON mode cannot prompt. Vercel uses browser device consent. Both flows were initiated at the user's request; access remains pending until authentication checks succeed.
 
 The isolated `test-release-cutover.mjs` now reproduces quota bypass, duplicate file metadata and broken public certificate links under old-main patterns. All three expected hazards were observed. This strengthens the write-freeze requirement; it does not certify the unknown deployed artifact.
+
+
+### Completed Vercel access; pending approved configuration changes
+
+Vercel login/link and read-only verification are complete for the existing project. Do not repeat them merely to establish access. Actual repo/branch/production SHA, Node 24.x, framework/default command settings, primary verified domain, protection and artifact inventory are recorded in REMEDIATION_REPORT.md. The missing Production variable names are NEXT_PUBLIC_APP_URL, APPROVAL_SIGNING_SECRET and RESEND_API_KEY. Preview has no variables and its build failure is a missing Supabase URL. Prepare Production values privately and Preview values against an approved isolated hosted Supabase project; applying those environment changes still requires explicit approval. Do not reuse Production service credentials in an automated Preview test environment. No authenticated production E2E or provider call was performed from these inspections.
+
+Current production rollback artifact is known, but old-main/candidate-database compatibility is not safe. The new application commit and reviewed migrations need a coordinated cutover. Existing deployment protection must remain enabled; arrange authorized test access for Preview. Runtime log inspection is limited by Hobby retention; the tested 5-minute window had zero records.
