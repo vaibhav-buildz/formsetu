@@ -51,3 +51,5 @@ Verified 5 December 2026 (Asia/Calcutta). Branch: `remediation-production-readin
 | F43 | section_break | components/form-builder/PublicFormFill.tsx | PASS | Actual section transition and conditional submission. |
 
 Evidence: `scripts/test-real-app.mjs`, `scripts/test-supabase-integration.mjs`, `scripts/test-isolated-audit.mjs`, unit scripts and ignored `coverage/formsetu-audit/` results. See [FINAL_TEST_REPORT.md](FINAL_TEST_REPORT.md) for counts and limitations.
+
+Phase 3 review: F05/F26/F28/F32 remain partial for the reasons above. No new real-provider credentials, invitation implementation, authorized real delivery destination or microphone evidence was available. Production schema and deployment findings are recorded in [REMEDIATION_REPORT.md](REMEDIATION_REPORT.md).

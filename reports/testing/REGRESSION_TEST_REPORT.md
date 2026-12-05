@@ -25,3 +25,12 @@ Security contract assertions now require unauthorized private/AI access to be re
 Local database tests use real disposable identities and PostgreSQL transactions. The HTTP fixture is explicitly separate and does not establish RLS or database atomicity.
 
 Browser diagnostics contained expected local self-signed TLS worker errors, aborted navigations and fallback 404s; no uncaught page error was observed. Worker activation and empty Cache Storage were separately verified on trusted localhost. This is not a claim of a completely empty browser console.
+
+
+## Phase 3 infrastructure review ? 5 December 2026
+
+Read-only production metadata reconfirmed seven missing RPCs. Production policies/constraints/storage grants and Vercel configuration remain unverified because administrator catalog access and Vercel project access are unavailable. New catalog and migration-manifest gates passed on the isolated stack; negative privilege/RLS/bucket/RPC/digest cases were rejected. Local compatibility preflight, lint and types passed. Application code/dependencies did not change; the prior full application regression remains the baseline.
+
+Fresh legacy public smoke: 12/13. New `--candidate-contract` smoke: 11/14, correctly failing worker 404, old portal 400 versus required 401, and absent CSP. The candidate provides these behaviors locally; exact live commit needs Vercel verification. Both isolated restore rehearsals failed on managed realtime/Vault permissions, so recovery is still unverified. No production writes, push, merge or deploy occurred. F05/F26/F28/F32 remain partial. **NOT PRODUCTION READY.**
+
+See [REMEDIATION_REPORT.md](REMEDIATION_REPORT.md) for schema differences, exact new commits and verification; [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md) contains the consolidated access checklist, rollout order, downtime risks and rollback requirements.

@@ -85,3 +85,37 @@ Baseline `3962b0d25c663f3c05ce062055017badb2227645` was already verified and was
 - `43a096c053dbe3fb1ff98c822dd1c6cc75019376` - test(e2e): verify authenticated workflows across three engines. Verified milestone; relevant scoped checks passed, followed by the recorded final regression.
 - `924b6565232a5fae7878b1d9624a43fd1515221e` - test(integrations): verify live AI and provider delivery fixtures. Verified milestone; relevant scoped checks passed, followed by the recorded final regression.
 - `66d9b62aab68cbbfefe2e25d64bcf3e927d320d3` - ci: add reproducible release verification and service checks. Verified milestone; relevant scoped checks passed, followed by the recorded final regression.
+
+
+## Phase 3 infrastructure review ? 5 December 2026
+
+**NOT PRODUCTION READY.** No cloud writes, migration application, push, merge or deployment occurred. Application code and dependencies did not change in Phase 3; the prior full regression remains the application baseline.
+
+Fresh authorized Supabase OpenAPI inspection again found all seven RPCs absent, with no missing required application columns. Constraints, indexes, function bodies, grants, RLS and bucket policies remain unknown in production; absence of an RPC is confirmed, absence of a particular policy or index is not established. Fresh public production smoke remains 12/13: `/sw.js` is 404, CSP is absent, and unauthenticated portal lookup still uses the older 400 contract. Candidate code supplies the worker, CSP and 401 contract. The worker is absent from local `main`; code/deployment parity is the supported diagnosis, while the live alias commit cannot be proved without Vercel access. No additional local worker fix is indicated by the evidence.
+
+### Prepared and verified artifacts
+
+- `supabase/tests/release-catalog.sql`: read-only schema/policy/function/grant/constraint/index/bucket export, with no application records. Run privately as an administrator. Function definitions/policies are security-sensitive metadata; do not paste the export into chat.
+- `scripts/verify-release-catalog.mjs`: passed against the real isolated database, including the seven expected RPCs, invoker security, fixed search paths, anonymous/authenticated/service privileges, table RLS and private response/certificate buckets. Four intentionally unsafe exports were rejected: anonymous execution, disabled RLS, public certificates and missing RPC. This is a structural gate, not a semantic proof of every policy; retain owner/non-owner/anonymous integration tests and manual policy review.
+- `supabase/tests/release-preflight.sql`: passed on isolated PostgreSQL; checks required column types and existing form/response JSON compatibility without returning data. This is an initial prerequisite, not exhaustive production compatibility approval. Review expiry/booking/version JSON, orphan rows, FK cascades, table/column constraints and competing triggers privately before rollout.
+- `supabase/release-manifest.json`: ordered, normalized SHA-256 digests for all nine existing versioned migrations. `node scripts/verify-release-manifest.mjs` passed; a changed digest was rejected. No duplicate aggregate migration was introduced. The manifest is an integrity inventory, not evidence of cloud application.
+- Lint and typecheck passed after both tooling milestones. Full candidate/main changed-file inventory was inspected (157 paths at the review point); a limited high-confidence credential-pattern scan found no matches and no tracked environment/private-key files. This does not prove absence of every possible secret. Branch-wide `git diff --check main...HEAD` finds 13 inherited trailing-whitespace lines in API files; current milestone diffs are clean. No history was rewritten.
+
+### Backup rehearsal result
+
+An isolated custom-format dump succeeded, but full restore into a new local scratch database failed on a Supabase-managed realtime function requiring `log_min_messages` privilege. A second restore excluding realtime failed on the managed Vault `secrets` table. These are genuine restore blockers; neither attempt counts as a successful recovery rehearsal. Both scratch databases and their temporary dumps were removed; the source stack was preserved. A provider-supported recovery or appropriately privileged disposable-project restore must be demonstrated before rollout. Database backups alone do not restore Storage object bytes; separately preserve response/certificate objects and required asset buckets. See [Supabase backup guidance](https://supabase.com/docs/guides/platform/backups).
+
+### Remaining features
+
+F05: real OAuth needs provider configuration and test accounts. F26: account-scoped local folders pass; shared backend permissions and delivered invitations are unimplemented product capabilities, requiring a separate implementation decision rather than an infrastructure setting. F28: private PDFs, local SMTP and vendor simulators pass; real domain/mailbox and customer endpoint acceptance need designated test destinations and authorization. F32: language persistence passes; physical dictation requires a microphone and a supported browser. Counts remain 37 scoped PASS, four PARTIAL and two N/A. No synthetic result was promoted to real-service acceptance.
+
+### Phase 3 commits
+
+- `509704fb61eadcd44c7db14a2c9ee8638a36f26b` ? read-only catalog and privilege audit; real local pass, four negative cases, lint/types pass.
+- `f7b044ebcc2bf08b85ad00f51bb18a19b33358d1` ? ordered migration manifest and compatibility preflight; nine digests and local preflight pass, tamper rejection, lint/types pass.
+
+The report-update commit is recorded in the final response because a commit cannot contain its own hash. See [DEPLOYMENT_CHECKLIST.md](DEPLOYMENT_CHECKLIST.md) for the consolidated access request, rollout order and rollback gates.
+
+- `b1f01132f54a8ab925188c167e399d2e0457c5f6` ? candidate smoke requires portal 401 and CSP; fresh deployed check correctly reports 11 PASS and three FAIL (worker, portal contract, CSP), exit 1. Lint/types pass. This replaces neither historical legacy counts nor the passing local candidate startup evidence.
+
+After both scratch databases/dumps were removed, `npm run test:db` passed again (23/23), confirming the source isolated stack remained usable. Report-link and exact smoke-count validation passed; final migration-manifest verification passed.
