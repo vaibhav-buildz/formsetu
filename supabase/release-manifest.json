@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "productionApplicationAuthorized": false,
   "baseline": "Existing production schema must pass administrator review; do not apply supabase/tests fixtures",
   "migrations": [
@@ -38,6 +38,10 @@
     {
       "file": "202612050007_atomic_response_metadata.sql",
       "sha256": "fc7b1a6f1cabd95cf133361fc3bb2f4d4536b2234a9f41378596eae90def7f38"
+    },
+    {
+      "file": "202612050008_production_security.sql",
+      "sha256": "dab4ab2b71cf31a73823c13d9de26f48f5765c495c2d20978ccc62331b01cee4"
     }
   ]
 }

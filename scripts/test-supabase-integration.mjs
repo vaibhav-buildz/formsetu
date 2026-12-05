@@ -79,7 +79,10 @@ try {
     assert.equal((await owner.client.from('forms').delete().eq('id', created.data.id)).error, null)
   })
   await check('non-owner and anonymous cannot read private form rows', async () => {
-    for (const client of [other.client, anonymous]) assert.deepEqual((await client.from('forms').select('*').eq('id', form.id)).data, [])
+    const hidden = await other.client.from('forms').select('*').eq('id', form.id)
+    assert.equal(hidden.error, null); assert.deepEqual(hidden.data, [])
+    const denied = await anonymous.from('forms').select('*').eq('id', form.id)
+    assert.equal(denied.error?.code, '42501'); assert.equal(denied.data, null)
   })
   await check('non-owner cannot update or claim ownership', async () => {
     assert.deepEqual((await other.client.from('forms').update({ title: 'Forbidden' }).eq('id', form.id).select()).data, [])
@@ -99,7 +102,10 @@ try {
   })
   assert.equal((await owner.client.from('forms').update({ status: 'published' }).eq('id', form.id)).error, null)
   await check('published form raw metadata stays private under RLS', async () => {
-    for (const client of [other.client, anonymous]) assert.deepEqual((await client.from('forms').select('*').eq('id', form.id)).data, [])
+    const hidden = await other.client.from('forms').select('*').eq('id', form.id)
+    assert.equal(hidden.error, null); assert.deepEqual(hidden.data, [])
+    const denied = await anonymous.from('forms').select('*').eq('id', form.id)
+    assert.equal(denied.error?.code, '42501'); assert.equal(denied.data, null)
   })
   const p_row = { form_id: form.id, answers: { [questionIds[0]]: 'Synthetic' }, metadata: {}, respondent_email: null }
   await check('concurrent analytics increments preserve counts and unrelated settings', async () => {
@@ -136,7 +142,10 @@ try {
   })
   await check('response ownership is enforced across accounts', async () => {
     assert.equal((await owner.client.from('responses').select('id').eq('form_id', form.id)).data.length, 2)
-    for (const client of [anonymous, other.client]) assert.deepEqual((await client.from('responses').select('*').eq('form_id', form.id)).data, [])
+    const hidden = await other.client.from('responses').select('*').eq('form_id', form.id)
+    assert.equal(hidden.error, null); assert.deepEqual(hidden.data, [])
+    const denied = await anonymous.from('responses').select('*').eq('form_id', form.id)
+    assert.equal(denied.error?.code, '42501'); assert.equal(denied.data, null)
   })
   await check('expired forms reject new writes', async () => {
     assert.equal((await owner.client.from('forms').update({ settings: { expires_at: '2000-01-01T00:00:00Z' } }).eq('id', form.id)).error, null)
