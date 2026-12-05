@@ -54,6 +54,8 @@ Prior live AI (six functions) and provider simulation/echo (two checks) remain e
 
 ## Recovery evidence and remaining gate
 
+The owner subsequently authorized free-only target provisioning. The CLI authenticated and listed two active projects in the sole visible organization. Free capacity for a third project is unconfirmed, and both recovery connection settings are absent. No hosted backup or restore ran. The checklist records plan verification, isolation steps, the exact Auth flows, and manual acceptance steps. The canonical URL and a 256-bit signing secret were validated locally in ignored configuration. Live configuration changes remain approval gates.
+
 The local failures under postgres were resolved by using the already-existing local Supabase administrator, preserving all owners, grants, policies and triggers. The migrated full-database restore succeeds into a clean template0 scratch database in one transaction, with nonempty synthetic Auth/response/file fixtures and semantic ACL/data comparison. It does not disable policies/triggers or strip owners/privileges.
 
 This is a same-cluster local recovery rehearsal: roles, binaries and encryption context are reused. It does not certify the actual production backup, a new hosted Auth/Storage service, or independent Vault/root-key recovery. Storage byte backups were checksummed and read from disk; they were not restored through a new target Storage API. Official local roles/schema/data CLI exports also succeeded with separate checksums. Managed schema customizations, Auth settings/identities/credentials, object bytes, migration history and encryption context need the provider-supported recovery procedure.
