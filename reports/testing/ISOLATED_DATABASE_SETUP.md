@@ -32,3 +32,7 @@ docker --context desktop-linux stop formsetu-firefox-qa
 Wait for the listening message. The digest used is sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e. The real runner builds a production artifact with a private local font fixture and HTTPS proxy at 3443/Next 3100. The coordinator then runs the separate standard build with actual fonts and startup verification. All ten final stages passed under migration 10.
 
 Recovery archive/checksums and exact scope are in REMEDIATION_REPORT.md. Local same-cluster recovery is successful; actual production-backup cross-project/Auth/Storage recovery remains a release gate. The user deferred hosted-target creation for approval. Service logins and read-only production audit are now complete; historical authentication/restore failures are superseded within this stated scope. Do not push the local config to production.
+
+## Collaboration checks
+
+Apply migration 11 in manifest order on the disposable database. Run `node scripts/test-form-collaboration.mjs` for isolated role and invitation coverage. The full coordinator runs that check and the Team Workspace browser workflow. The production-contract runner also exercises all eleven migrations in a separate scratch database.

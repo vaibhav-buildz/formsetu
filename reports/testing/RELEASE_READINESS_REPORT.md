@@ -31,3 +31,7 @@ The final coordinator recorded exit 0 for all ten stages: clean install, depende
 - Three mixed-version counterexamples were reproduced: old direct inserts bypass quota, old metadata writes duplicate trigger rows, and public certificate links fail after privacy changes. These are hazard proofs, not compatibility passes.
 
 Prior live AI (six functions) and provider simulation/echo (two checks) remain evidence from the previous verified milestone and were not needlessly repeated. No real recipient/customer endpoint or physical dictation acceptance is claimed. Last public candidate-contract smoke remains 11/14, with worker 404, portal 400 instead of 401, and absent CSP; it was not rerun merely to reproduce known deployed-code differences.
+
+## Collaboration release gate
+
+The candidate replaces browser-local invitations with form-level access. Apply migration 11 on the isolated Preview schema before testing the UI. Preserve membership data on rollback and review revoking RPC execution if collaboration must be disabled. Hosted recovery, isolated Preview, external account/device acceptance, and production cutover approval remain open.

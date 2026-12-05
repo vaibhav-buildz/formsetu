@@ -53,3 +53,7 @@ Next.js 16.5, React 19, TypeScript, Node 24.x, Supabase PostgreSQL/Auth/Storage,
 The local baseline and storage fixture are deliberately separate from production migrations. See [FEATURE_TEST_MATRIX.md](FEATURE_TEST_MATRIX.md) for executed evidence.
 
 Latest verified scope: 43 groups, 41 applicable, 37 scoped PASS and four PARTIAL. Production profile/avatar support, policy/FK/index changes are prepared in migration 10 and tested without production data. Both service logins/audit now work; provider enablement does not establish real OAuth while canonical redirects are misconfigured. See FEATURE_TEST_MATRIX.md and REMEDIATION_REPORT.md for current acceptance and production gaps.
+
+## Form collaboration scope
+
+Owners manage collaborator invitations and permission changes per form. Editors can edit draft titles, descriptions and question titles, and Viewers can view shared content. Responses, settings, publishing and membership management retain the owner boundary. Existing folders remain account-local.

@@ -11,3 +11,7 @@ Confirmed deployment/configuration blockers: deployed old main, missing worker/C
 Recovery: successful full migrated local restore; actual production backup/hosted-target Auth+Storage restoration still pending. User deferred target creation for approval.
 
 Four feature groups remain partial (OAuth, shared collaboration, real delivery, physical dictation). See [REMEDIATION_REPORT.md](REMEDIATION_REPORT.md) for exact findings, commits, counts and required actions.
+
+## Form collaboration
+
+Browser-local invitation drafts are replaced in the candidate by persistent form memberships and single-use invitation codes. Live release remains gated by isolated Preview acceptance and approved schema/application cutover.

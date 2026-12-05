@@ -39,3 +39,7 @@ The final coordinator recorded exit 0 for all ten stages: clean install, depende
 Prior live AI (six functions) and provider simulation/echo (two checks) remain evidence from the previous verified milestone and were not needlessly repeated. No real recipient/customer endpoint or physical dictation acceptance is claimed. Last public candidate-contract smoke remains 11/14, with worker 404, portal 400 instead of 401, and absent CSP; it was not rerun merely to reproduce known deployed-code differences.
 
 No production record contents/OTPs/files were read; no production fixes were applied. See [REMEDIATION_REPORT.md](REMEDIATION_REPORT.md) for recovery scope and release gates.
+
+## Form membership controls
+
+Migration 11 keeps existing owner-only policies and gives collaborators a projected view through an authenticated RPC. Invitation tokens are stored as hashes and accepted once by the confirmed recipient. Roles cannot grant ownership. Isolated tests verified direct-table denial, cross-form denial, concurrent acceptance, expiry, revocation and removal. Production rollout remains pending.

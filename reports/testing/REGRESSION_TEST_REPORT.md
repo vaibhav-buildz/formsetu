@@ -19,3 +19,9 @@ The final coordinator recorded exit 0 for all ten stages: clean install, depende
 Prior live AI (six functions) and provider simulation/echo (two checks) remain evidence from the previous verified milestone and were not needlessly repeated. No real recipient/customer endpoint or physical dictation acceptance is claimed. Last public candidate-contract smoke remains 11/14, with worker 404, portal 400 instead of 401, and absent CSP; it was not rerun merely to reproduce known deployed-code differences.
 
 Browser diagnostics retain expected self-signed local worker TLS errors and aborted navigations; worker activation/empty cache were separately verified on trusted localhost. This is not a claim of a completely empty browser console. The final result is verified candidate behavior, not deployment parity.
+
+## Collaboration verification
+
+Implementation `5b375c640b900c7df296466d45459e93b957755d` passed all eleven coordinator stages. Results include 50 unit tests, 23 database cases plus the four-identity collaboration suite, 61 build/browser checks, 93 fixture checks, and 13 startup checks. The browser run covers 20 workflows each on Chromium, Firefox and WebKit, plus the isolated build. The separate standard production build and startup passed. Lint, types and the dependency audit passed with zero reported vulnerabilities. The schema-only replica applied all eleven migrations in order.
+
+The automated suite covers OAuth callback handling, local SMTP confirmation and reset, webhook guardrails, and synthetic dictation behavior. Real OAuth, mailbox and customer webhook delivery, and microphone acceptance remain open. Use the deployment checklist for isolated Preview setup and the manual steps. Hosted recovery remains blocked and the release verdict remains NOT PRODUCTION READY.

@@ -2,7 +2,7 @@
 
 Verified 5 December 2026 (Asia/Calcutta), branch `remediation-production-readiness`.
 
-**NOT PRODUCTION READY.** Read-only production audit, preflight and configuration inspection are complete. Ten migrations and the candidate pass locally. Critical production data policies remain unsafe until an approved coordinated rollout. Verified commits may be synced to this remediation branch under the user's latest instruction; main merge/default-branch/history changes and production deployment remain unapproved. Branch pushes can trigger automatic Preview builds.
+**NOT PRODUCTION READY.** Read-only production audit, preflight and configuration inspection are complete. The candidate adds migration 11 for form collaboration. Critical production data policies remain unsafe until an approved coordinated rollout. Verified commits may be synced to this remediation branch under the user's latest instruction; main merge/default-branch/history changes and production deployment remain unapproved. Branch pushes can trigger automatic Preview builds.
 
 ## Access established
 
@@ -37,7 +37,7 @@ The canonical origin and an independently generated 256-bit signing secret were 
 - OAuth. Open the protected candidate preview in a private window. Sign in with each designated Google and GitHub account, confirm the candidate callback and correct dashboard identity, then sign out and check session isolation.
 - Mail and webhook. Submit synthetic data to a form wired to an authorized test inbox and a test-owned HTTPS receiver. Confirm inbox receipt and match the receiver’s event and response identifier with the submission.
 - Dictation. Open a short-text question on the HTTPS preview in a browser exposing Speech Recognition. Allow the microphone, dictate a known phrase, confirm transcription and stored answer, then deny access and verify manual entry remains usable.
-- Collaboration. The current invitation route prepares a browser-local draft. Before adding real multi-user access, decide whether Admin, Editor, and Viewer apply to an entire workspace or explicitly shared forms, who can invite and revoke access, and whether existing forms participate. Cross-account role enforcement, invitation acceptance, and revocation need a persistent membership model and RLS.
+- Collaboration. Use Team Workspace on the isolated candidate to share a draft with separate Editor and Viewer identities. Verify acceptance by the addressed confirmed account, draft edits, Viewer denial, permission changes and removal. The owner retains publishing, settings, responses and membership administration.
 
 1. **Review source and schema.** Current production is main ac061e4, not the remediation candidate. Re-export metadata with `node scripts/export-release-catalog.mjs`, verify with `node scripts/verify-release-catalog.mjs coverage/formsetu-audit/release-catalog-production.json`, and review policy semantics as well as structural failures. Run the SELECT-only preflight through CLI --read-only; the older DO-based preflight is for SQL Editor/psql. No migration history table currently exists. Capture existing definitions/ACLs and devise a reviewed history/baseline plan; do not blindly run db push or apply test fixtures.
 2. **Establish maintenance and drain writers.** Migration 10 removes old-main anonymous raw reads; migrations 4/5 conflict with old metadata writes/public certificates. Candidate-first also fails while RPCs/profile schema are absent. A coordinated window must cover public requests, direct Supabase browser writes, app/API/background/integration writers and in-flight requests. Its enforcement mechanism is not configured here; a banner alone is insufficient. Rehearse the exact artifact/schema pair on the disposable copy.
@@ -59,7 +59,7 @@ The canonical origin and an independently generated 256-bit signing secret were 
    ```
 
    This prints counts/column names only. Require empty missingColumns and zero invalid JSON/expiry/quota, duplicate booking/reference and orphan counts. Latest snapshot passed; recheck against drift. Preserve data; never auto-delete problem rows. Reconfirm existing certificates/signatures references before privacy changes. Account for signing-secret change/expiry of older approval/OTP proofs.
-6. **Approved database migration application.** Verify `node scripts/verify-release-manifest.mjs`: v2, ten files, original nine checksums unchanged. Apply only missing reviewed files in this order, recording each committed file and stopping on first failure. Each file is transactional; the entire rollout is not one transaction:
+6. **Approved database migration application.** Verify `node scripts/verify-release-manifest.mjs`: v3, eleven files, original ten checksums unchanged. Apply only missing reviewed files in this order, recording each committed file and stopping on first failure. Each file is transactional; the entire rollout is not one transaction:
 
    - `202612040001_atomic_operations.sql`
    - `202612040002_atomic_form_creation.sql`
@@ -71,6 +71,7 @@ The canonical origin and an independently generated 256-bit signing secret were 
    - `202612050006_atomic_snapshot.sql`
    - `202612050007_atomic_response_metadata.sql`
    - `202612050008_production_security.sql`
+   - `202612050009_form_collaboration.sql`
 
    Use an approved psql/admin procedure and private logs, not test baselines. Review/record migration history only after actual SQL success; do not mark unapplied versions applied. Source core schema already exists; supabase/tests/production-contract.sql deliberately recreates unsafe policies for isolated tests and must NEVER run on production.
 7. **Post-migration security gate.** Re-export catalog and manually verify all policies/grants. Assert all seven RPCs/signatures/intended-role execution, no anonymous raw rows or direct response/OTP/file writes, correct profile/owner isolation, sensitive private buckets, published-prefix upload and own-prefix image mutations. Use approved disposable data only. Run race/cascade/idempotency cases on the restored production-schema target. Existing live policy gaps are not fixed until these checks pass in the approved environment.
@@ -83,3 +84,9 @@ The canonical origin and an independently generated 256-bit signing secret were 
 Production domain is verified, Node 24.x and framework defaults are confirmed. Four READY production artifacts exist; no rollback was executed. One-hour runtime logs exceed Hobby retention; the five-minute query returned no records. Twelve public login script assets match the audited Supabase project/public anon identity and Auth health returned 200; no service-role JWT was observed in that scoped scan. This does not verify server-role writes or end-to-end sign-in. Actual smoke parity failures are old deployed code, not new missing assets in the candidate.
 
 Local reproduction: `node scripts/test-production-security-migration.mjs`, `node scripts/test-storage-isolation.mjs`, `node scripts/rehearse-local-recovery.mjs`. Full final coordinator has ten exit-0 stages. No production configuration/data/infrastructure mutation occurred. New project creation remains deferred for approval; main/deploy/history changes remain unapproved.
+
+### Preview configuration and collaboration rollback
+
+In Vercel Project Settings ? Environment Variables, select Preview and scope the configuration to `remediation-production-readiness` if other previews need different settings. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` from an isolated project prepared with synthetic data. Use a separate Preview signing secret and a stable HTTPS preview origin for `NEXT_PUBLIC_APP_URL`. Keep real mail and webhook destinations out of automated Preview runs. In the isolated Supabase Auth URL Configuration, allow the chosen preview origin's callback and verify password recovery through `/auth/callback?next=/reset-password`. Keep deployment protection enabled. A hosted project with recovered production records is for recovery verification under restricted access, not general Preview testing.
+
+Apply collaboration migration 11 after 10 on the isolated schema before deploying the collaboration UI. It adds tables and an authenticated RPC while preserving the owner-only form and response policies. For rollback to a previously tested artifact compatible with migrations 1?10, retain memberships and invite hashes. If collaboration needs to be disabled during rollback, review revoking authenticated execution of `formsetu_collaboration(text,jsonb)` and regrant only after verification. Confirm the previous artifact can still serve private files and projected forms. The production `ac061e4` artifact still requires the existing coordinated rollback procedure.

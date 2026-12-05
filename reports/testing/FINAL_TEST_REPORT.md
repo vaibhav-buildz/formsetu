@@ -29,3 +29,9 @@ User decision: leave new disposable-project creation for explicit approval. No h
 Latest migrated local archive SHA-256: 2da6a10689a76b48eb2a73c62740eb0580eec4f4f7652bb9d488f0253ba775b2. Catalog SHA-256: ec55dd0e9d57ec217648800c699bb631e8ebbb9b17890dfeee993fd01ab70d1c. Each synthetic byte backup SHA-256: da04d1ed883eab9ed9d00bc7539b741b064d942a96a493221790aaa2af4b1d50. Private evidence: coverage/formsetu-audit/recovery/results.json and provider-backup-checksums.json. Owned scratch DBs/users/assets were cleaned; source stack preserved.
 
 **NOT PRODUCTION READY.** See [REMEDIATION_REPORT.md](REMEDIATION_REPORT.md) for authenticated production findings, all commit hashes and remaining gates.
+
+## Collaboration verification
+
+Implementation `5b375c640b900c7df296466d45459e93b957755d` passed all eleven coordinator stages. Results include 50 unit tests, 23 database cases plus the four-identity collaboration suite, 61 build/browser checks, 93 fixture checks, and 13 startup checks. The browser run covers 20 workflows each on Chromium, Firefox and WebKit, plus the isolated build. The separate standard production build and startup passed. Lint, types and the dependency audit passed with zero reported vulnerabilities. The schema-only replica applied all eleven migrations in order.
+
+The automated suite covers OAuth callback handling, local SMTP confirmation and reset, webhook guardrails, and synthetic dictation behavior. Real OAuth, mailbox and customer webhook delivery, and microphone acceptance remain open. Use the deployment checklist for isolated Preview setup and the manual steps. Hosted recovery remains blocked and the release verdict remains NOT PRODUCTION READY.
