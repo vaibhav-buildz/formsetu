@@ -2,7 +2,7 @@ import { chromium, firefox, webkit } from 'playwright'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 const origin = 'https://formsetu-tau.vercel.app'
 await mkdir('coverage/formsetu-audit', { recursive: true })
-const evidence = 'coverage/formsetu-audit/live-results.json'
+const evidence = process.env.FORMSETU_LIVE_EVIDENCE || 'coverage/formsetu-audit/live-results.json'
 const selectedEngine = process.argv.find(arg => arg.startsWith('--engine='))?.split('=')[1]
 if (selectedEngine) {
   setTimeout(() => {
@@ -10,7 +10,7 @@ if (selectedEngine) {
     process.exit(2)
   }, 50000).unref()
 }
-const cases = selectedEngine ? JSON.parse(await readFile(evidence, 'utf8').catch(() => '[]')).filter(entry => !entry.id.startsWith(selectedEngine+' ')) : []
+const cases = selectedEngine && process.argv.includes('--browser-only') ? JSON.parse(await readFile(evidence, 'utf8').catch(() => '[]')).filter(entry => !entry.id.startsWith(selectedEngine+' ')) : []
 const persist = () => writeFile(evidence, JSON.stringify(cases, null, 2))
 async function check(id, expected, run) {
   try { const actual = await run(); cases.push({ id, expected, actual, status: actual.ok ? 'PASS' : 'FAIL' }) }
@@ -57,3 +57,5 @@ for (const [name, engine, width] of [['Chromium', chromium, 1366], ['Firefox', f
 }
 await persist()
 console.log(JSON.stringify(cases))
+if (cases.some(item => item.status === 'FAIL')) process.exitCode = 1
+else if (cases.some(item => item.status === 'BLOCKED')) process.exitCode = 2
