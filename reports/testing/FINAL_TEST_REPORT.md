@@ -1,51 +1,35 @@
-# FINAL TEST REPORT
+# Final test report
 
-**NOT PRODUCTION READY**
+Verified 5 December 2026 (Asia/Calcutta). Branch: `remediation-production-readiness`.
 
-Baseline commit 2904812. Local test evidence came from the follow-up fixture run and five rerun validation tests. The browser original brand aggregate was replaced with its four underlying checks.
+## Executed verification
 
-- Local executed 101 cases, 88 passed and 13 failed. The five unit tests covered 100% of the two validation modules. Project-wide code coverage was not measured.
-- Production executed 13 cases, 12 passed and 1 failed. 2 production probes were blocked. Combined executed cases total 114.
-- The feature matrix tracks 43 grouped areas, with representative evidence in 24 (58.5% of applicable groups). 17 groups have no direct execution and two are not applicable. Partial scenario coverage is labeled in the matrix.
-- Local blocked scope remains six legacy suites plus isolated backend/provider acceptance and production-mode checkout acceptance. Two destructive repository scripts were skipped.
-- Baseline tracker has 20 findings, including 9 P1, 8 P2 and 3 P3. The authorized baseline npm scan found 18 affected packages, two critical. No deployed exploit was claimed.
+- Clean install: `npm ci --cache coverage/formsetu-audit/npm-cache --prefer-offline`, exit 0.
+- Dependency audit: `npm audit --json --cache coverage/formsetu-audit/npm-cache`, exit 0; zero advisories at every severity.
+- `npm run lint`: exit 0, zero errors and warnings. No lint rules were suppressed.
+- `npm run typecheck`: exit 0.
+- `npm run test:unit`: exit 0; 50 passed, zero failed/skipped.
+- `npm run test:db`: exit 0; 23 real Supabase/PostgreSQL/Auth/Storage checks passed.
+- `npm run test:e2e:real`: exit 0; 58 passed (one fresh production build plus 19 workflows in each of Chromium, Firefox and WebKit), zero failures or blocked cases. Firefox used the official non-root Linux container; Chromium and WebKit used Windows.
+- `npm run test:e2e:fixture`: exit 0; 93 aggregate checks passed. Expanding the four branding checks represented by one aggregate adds three; the five original validation cases bring original-case accounting to 101/101. Those five also appear in the 50-unit total, so these totals must not be added together as unique coverage.
+- `node scripts/test-live-ai.mjs` plus the targeted persona retry: six live provider workflows passed with actual HTTP 200 outputs; local fallbacks were not counted.
+- `node scripts/test-live-delivery.mjs`: exit 0; Resend official simulated delivery and public HTTPS echo webhook acceptance both passed. No real person was emailed.
+- Standard production build: `node node_modules/next/dist/bin/next build` (the `npm run build` command), exit 0 with actual Google Font downloads and no font mock.
+- `node scripts/verify-production-start.mjs`: exit 0; production server startup and all 13 HTTP smoke checks passed.
+- Public deployed smoke: `node scripts/test-live-readonly.mjs --engine=Chromium`, exit 1; 12 passed, `/sw.js` failed with HTTP 404. No production writes or sign-ins were performed.
 
-The checkout still fails Next’s production page export validation. Fix the build, credential handling and authorization first, then verify patched dependencies, provision an isolated Supabase environment, and prove release commit parity and authenticated acceptance.
+`npm run verify` exited 0 with the local Linux Firefox endpoint configured. Without that environment, unsupported native Windows Firefox still produces a nonzero gate. The Docker tunnel exposes only the isolated application port; browser security settings were not disabled. Exact command exit codes are in `coverage/formsetu-audit/final/commands.json`. A temporary Docker outage caused earlier connection failures; Docker was restarted and the successful final run supersedes those failures. Database tests still passed after the persisted stack recovered.
 
-- [FEATURE_INVENTORY](FEATURE_INVENTORY.md)
-- [FEATURE_TEST_MATRIX](FEATURE_TEST_MATRIX.md)
-- [FUNCTIONAL_TEST_REPORT](FUNCTIONAL_TEST_REPORT.md)
-- [ERROR_HANDLING_REPORT](ERROR_HANDLING_REPORT.md)
-- [SECURITY_AUDIT_REPORT](SECURITY_AUDIT_REPORT.md)
-- [PERFORMANCE_REPORT](PERFORMANCE_REPORT.md)
-- [DEPLOYMENT_VERIFICATION_REPORT](DEPLOYMENT_VERIFICATION_REPORT.md)
-- [BUG_TRACKER](BUG_TRACKER.md)
-- [Baseline audit](../../FORMSETU_TEST_REPORT.md)
+## Remaining release blockers and scope limits
 
-- **Executed.** `scripts/test-rename-formsetu.js` ran with fixture-backed Next at localhost and passed four checks. The dashboard check followed the anonymous redirect and cannot establish authenticated dashboard branding. Its login pass predicate only checks for absence of the old name, although the measured output also had the expected brand.
-- **Blocked (6 legacy suites).** `scripts/run-e2e-tests.js`, `scripts/test-ai-generation.js`, `scripts/test-new-features.js`, `scripts/test-conversational-and-slug.js`, `scripts/test-profile-page.js`, `scripts/test-scroll-layout.js`. These scripts depend on authenticated setup or an actual Supabase store and several read `.env.local` directly and write database records or tracked artifacts. Their live credentials were not used. The local runner covers safe overlapping cases.
-- **Blocked (3 additional groups).** Real database/role/provider acceptance and performance, production-mode browser/deployment acceptance, and authorized read-only production smoke. The first needs a disposable backend, the second a working production build, and the third specific authorization and a read-only smoke procedure.
-- **Skipped (2 scripts).** `scripts/test-prod-smoke.js` creates and deletes live data despite the smoke-test name. `scripts/cleanup-test-data.js` is a destructive utility. Neither meets the audit's data-safety constraint. There is no configured standalone formatter check or original unit-test script.
+1. **Production database deployment and policy review.** Read-only OpenAPI metadata confirmed the required application columns, but all seven candidate RPCs are absent: `formsetu_insert_response`, `formsetu_reorder_questions`, `formsetu_create_form`, `formsetu_take_rate_limit`, `formsetu_record_event`, `formsetu_save_snapshot`, `formsetu_attach_certificate`. Production constraints, grants, RLS and storage policies cannot be established from OpenAPI. No management token or direct database credentials are configured. An administrator must provide a schema-only export and review/apply the migrations with explicit deployment approval. The inferred local baseline and test storage policies are not production migrations. Review raw Supabase REST access as well as application endpoints.
+2. **Deployment configuration and parity.** Workspace private configuration lacks `NEXT_PUBLIC_APP_URL` and a dedicated `APPROVAL_SIGNING_SECRET`; test processes supplied isolated values. Vercel environment parity and the live alias's exact commit remain unverified. GitHub reports successful main-branch deployment status for `ac061e496154d7a72c11ce5d14399319c3637992`, and failed remediation-branch deployment status for `e1a4c75000f74f3713a13932e507974c313fc840`. New local remediation commits were not pushed. Public production still returns 404 for the worker and lacks the candidate CSP headers.
+3. **Feature acceptance limits.** OAuth requires configured provider accounts; real dictation requires a supported browser/microphone environment. Workspace folders and role drafts are account-scoped local browser data; shared backend permissions and invitation delivery are not implemented. Resend's official test recipient emitted a simulated delivered event, and a public HTTPS webhook echo accepted delivery; real mailbox/domain deliverability and customer-specific webhook acceptance remain unverified. Notifications/webhooks remain best effort without a verified durable retry guarantee. These capabilities are not represented as fully accepted.
 
-## Follow-up commands
+All six actual AI functions passed live synthetic provider checks, with no fallback counted as success. Earlier provider errors are historical observations, not a current AI acceptance blocker.
 
-- `node scripts/test-isolated-audit.mjs coverage/formsetu-audit/follow-up` exited 1 with the recorded acceptance failures.
-- `node --test --experimental-test-coverage "--test-coverage-include=lib/validations/*.ts" scripts/test-audit-validation.mjs` passed five tests.
-- `npm.cmd run lint` reported 192 errors and 42 warnings. `npm.cmd exec --offline -- tsc --noEmit --incremental false` exited 2 on the generated LoginForm type check.
-- `curl.exe` performed 11 read-only GET checks and a root HTTPS HEAD. `Resolve-DnsName` returned A records. `node scripts/test-live-readonly.mjs` reproduces the Node/Playwright probe when outbound access is available.
-- The previously authorized `npm.cmd audit --json --fetch-retries=0 --fetch-timeout=15000` rerun reported no usable report.
+Native Windows Firefox failed in both Playwright and an independent Mozilla WebDriver probe, with tab/graphics errors. The same 19 application workflows passed in the version-matched official Linux Firefox container through a loopback tunnel. Three-engine functional acceptance is complete; native Windows Firefox remains a host limitation.
 
+**Verdict: NOT PRODUCTION READY.** All independently executable checks pass, but four of the 41 applicable feature groups retain the stated acceptance limits and production policies/migrations/deployment parity remain open. No push, merge, production migration or deployment was performed.
 
-## Continuation verification, 4 December 2026
-
-The latest continuation adds public settings allowlisting, API key ownership resolution for developer form listing/creation, expiring password proofs, stricter approval token validation, approval compare-and-swap before notification, OTP debug-log removal and cryptographic code generation, generic API log/error handling, restored dashboard middleware redirects, signup/reset POST fallbacks, truthful local-workspace messaging, and HTTP 404 for missing public forms.
-
-A fresh clean npm ci exited 0 and reported zero advisories. A fresh npm run build (Turbopack, offline font fixture and synthetic service environment) exited 0 after the latest source changes. Type checking exited 0. Eight unit/security regression tests passed. The previous production-mode isolated runner completed 93 assertions with 82 passes and 11 failures. Its code preceded the final OTP/middleware/login changes. It includes historical expectation mismatches for hardened authorization and missing-resource behavior. It is not a complete final passing regression result.
-
-The fresh lint run failed with 192 errors and 86 warnings. No rules were disabled. Engine probes passed Chromium and WebKit launch/native validation. Firefox launched but newPage failed with an internal _page error. These probes do not establish complete application compatibility.
-
-The incremental migration provides serialized quota insertion and atomic reorder functions, but was not applied to a database. Public submission/reorder now require these RPCs and fail if absent. RLS and the full baseline schema remain unverified. Approval CAS was implemented but notification reliability, all multi-write flows, durable idempotency and database concurrency tests remain unresolved.
-
-Release verdict remains NOT PRODUCTION READY. Real Supabase isolation, lint cleanup, full feature acceptance, remaining atomic operations and final cross-browser regression remain outstanding. See ISOLATED_DATABASE_SETUP.md for exact infrastructure steps. No production migration or deployment was performed.
-
-Evidence lives in coverage/formsetu-audit/continuation-build.log, continuation-lint.log, continuation-unit.log, continuation-browser-engines.json and continuation-final/.
+All milestone hashes are recorded in [REMEDIATION_REPORT.md](REMEDIATION_REPORT.md). Historical failures remain available in Git history and earlier ignored evidence; they are not current pass counts.

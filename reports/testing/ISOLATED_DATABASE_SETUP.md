@@ -1,21 +1,51 @@
-# Disposable database verification
+# Isolated Supabase verification
 
-Use a disposable Supabase project with an empty dataset. The application currently lacks a complete baseline schema migration, so obtain a schema-only export from the project administrator before applying the incremental migration. Do not apply the incremental migration to production as part of testing.
+Verified 5 December 2026 (Asia/Calcutta). Branch: `remediation-production-readiness`.
 
-Required tools are Docker Desktop with its Linux engine, Supabase CLI, and PostgreSQL client tools, or access to a disposable hosted Supabase project.
+Docker Desktop's Linux engine, Supabase CLI 3.5.0, Node 24.x, PowerShell 7, Playwright browsers and OpenSSL were used. The stack was restarted with volumes preserved and verification passed again. Auth email confirmation is enabled; Mailpit captures confirmation/recovery mail. Optional analytics logging is disabled because its Docker TCP source was unavailable; no insecure Docker TCP endpoint was enabled.
+
+## Reproduce on the disposable stack
+
+Run from the repository root. Capture local status credentials only in ignored storage, never in chat or commits.
 
 ```powershell
-npx supabase init
-npx supabase start
-npx supabase status
+New-Item -ItemType Directory -Force coverage/formsetu-audit | Out-Null
+$env:PATH='C:/Program Files/Docker/Docker/resources/bin;'+$env:PATH
+$env:DOCKER_HOST='npipe:////./pipe/dockerDesktopLinuxEngine'
+npm exec --yes --package=supabase@3.5.0 -- supabase start *> coverage/formsetu-audit/local-start-private.log
+npm exec --yes --package=supabase@3.5.0 -- supabase status -o json > coverage/formsetu-audit/supabase-local-env.json
 ```
 
-Provision the exported baseline schema in the disposable database, review its RLS policies and grants, then apply `supabase/migrations/202612040001_atomic_operations.sql` using `psql --set ON_ERROR_STOP=1 --file supabase/migrations/202612040001_atomic_operations.sql` with `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD` set privately for that database. Avoid putting the password into command arguments.
+On an empty disposable database only, apply `supabase/tests/baseline.sql`. Then apply every SQL file in `supabase/migrations/` in filename order, followed by `supabase/tests/storage.sql`, using the explicitly named local container:
 
-Provide `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `APPROVAL_SIGNING_SECRET`, and `NEXT_PUBLIC_APP_URL` to a test-only application process. Supply test-scoped `GEMINI_API_KEY` and `RESEND_API_KEY` only for provider acceptance. Create two disposable verified users through Auth, each owning separate forms.
+```powershell
+Get-Content -Raw supabase/tests/baseline.sql | docker --context desktop-linux exec -i supabase_db_formsetu psql -U postgres -d postgres -v ON_ERROR_STOP=1
+Get-ChildItem supabase/migrations/*.sql | Sort-Object Name | ForEach-Object {
+  Get-Content -Raw $_.FullName | docker --context desktop-linux exec -i supabase_db_formsetu psql -U postgres -d postgres -v ON_ERROR_STOP=1
+  if ($LASTEXITCODE -ne 0) { throw 'Local migration failed' }
+}
+Get-Content -Raw supabase/tests/storage.sql | docker --context desktop-linux exec -i supabase_db_formsetu psql -U postgres -d postgres -v ON_ERROR_STOP=1
+npm run test:db
+npm run test:e2e:real
+```
 
-Run owner/non-owner/anonymous operations against every route. Assert stored ownership, publication, response records, expiry/password gates and portal identity. For quota testing, simultaneously submit more than the configured limit and inspect the response count. For reorder testing, include duplicate IDs and a foreign question, then verify all positions remain unchanged on rejection. For approval testing, submit the same stage concurrently and verify one transition and one notification. Repeat after an application and database restart.
+The local config deliberately disables automatic migrations/seeds: a production baseline is not supplied. Do not use this inferred test baseline or its storage policies as a production schema. Both runners reject non-loopback database configuration, create disposable identities, and clean their own records/assets. The browser runner builds its own offline font fixture, uses a private temporary TLS proxy at 3443, proxies Supabase through that origin, and starts Next at 3100. Mailpit is at 54324; API/DB ports are 54321/54322. OpenSSL can be supplied via `OPENSSL_PATH`. Generated keys, certificates, traces and logs remain under ignored `coverage/`.
 
-Incremental rollback removes the two new functions after rolling the application back to its prior artifact. It does not delete rows. Validate rollback against a disposable snapshot first. The response insertion RPC preserves `verification_method` when the column exists and uses the stable response columns otherwise. Both schema variants require real database tests.
+## Firefox on this Windows host
 
-This procedure is an infrastructure prerequisite, not evidence of executed database testing. RLS, grants, constraints, optional columns and baseline compatibility remain unverified.
+Native Windows Firefox cannot create a usable tab here. Use the official version-matched Linux browser server as a non-root user; no application files or credentials are mounted into it:
+
+```powershell
+docker --context desktop-linux run -d --rm --init --name formsetu-firefox-qa --user pwuser --workdir /home/pwuser --shm-size=1g -p 127.0.0.1:4445:4445 mcr.microsoft.com/playwright:v1.62.1-noble /bin/sh -c "npx --yes playwright@1.62.1 run-server --port 4445 --host 0.0.0.0"
+$env:FORMSETU_FIREFOX_WS_ENDPOINT='ws://127.0.0.1:4445/'
+npm run verify
+docker --context desktop-linux stop formsetu-firefox-qa
+```
+
+Wait for the server's listening message before verification. The client exposes only `127.0.0.1:3443` through the browser tunnel. The image digest used was `sha256:dcc5531e97840b9b5e794f2814476b21571c5124a3fca2267d73041f56e7580e`. See [Playwright Docker documentation](https://playwright.dev/docs/docker) for version matching and non-root operation.
+
+Optional live-provider commands are `npm run test:live:ai` and `npm run test:live:delivery`. They use private configured provider keys with synthetic inputs; the latter sends only to Resend's official simulation address and Postman's public echo receiver. These are not default CI steps and do not verify a real customer's mailbox or webhook.
+
+## Production schema review prerequisite
+
+An authorized administrator can privately obtain a schema-only export, for example `supabase db dump --linked --schema public,storage --file schema-review.sql`, then compare tables, SQL types, foreign keys/cascades, indexes, grants, functions, RLS and storage configuration with the candidate. Validate it in a separate disposable project before requesting rollout approval. OpenAPI column metadata alone cannot establish these policies or constraints. No production schema export, reset, migration or data read was performed here.

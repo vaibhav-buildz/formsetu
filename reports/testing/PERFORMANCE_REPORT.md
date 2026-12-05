@@ -1,5 +1,7 @@
-# PERFORMANCE REPORT
+# Performance evidence
 
-Final local development run used fixture services. The warmed invalid AI audit request yielded {"requests":20,"concurrency":4,"medianMs":26.15269999999873,"p95Ms":36.79750000000058,"maxMs":42.84240000000136}. Browser DOMContentLoaded ranged from 65.6 to 4094.6 ms across 39 navigations. Initial Next compilation and redirect time are included. These figures exclude database and Gemini time. Production load, query plans, connection leaks, and long-running memory trends remain unverified. No production load was attempted.
+Verified 5 December 2026 (Asia/Calcutta). Branch: `remediation-production-readiness`.
 
-[Local case data](../../coverage/formsetu-audit/follow-up/results.json)
+The local fixture microbenchmark made 20 invalid-input API requests at concurrency four. Its observed timings were {"requests": 20, "concurrency": 4, "medianMs": 9.346049999998286, "p95Ms": 10.240599999997357, "maxMs": 10.478900000001886}. This measures a local validation rejection path; it is not a production SLA, provider latency result or a load test of authenticated writes.
+
+Real database concurrency checks cover six quota contenders, twenty analytics increments, eight booking contenders, concurrent publication and certificate/approval metadata contention. They establish invariants, not throughput capacity. Fixture pages were checked at 375/768/1440px; real workflows used Chromium at 1366px, Firefox at 768px and WebKit at 375px. Production capacity, prolonged soak and provider saturation acceptance remain unverified.
