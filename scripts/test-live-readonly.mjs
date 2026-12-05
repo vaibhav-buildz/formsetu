@@ -1,6 +1,7 @@
 import { chromium, firefox, webkit } from 'playwright'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 const origin = 'https://formsetu-tau.vercel.app'
+const candidateContract = process.argv.includes('--candidate-contract')
 await mkdir('coverage/formsetu-audit', { recursive: true })
 const evidence = process.env.FORMSETU_LIVE_EVIDENCE || 'coverage/formsetu-audit/live-results.json'
 const selectedEngine = process.argv.find(arg => arg.startsWith('--engine='))?.split('=')[1]
@@ -16,11 +17,20 @@ async function check(id, expected, run) {
   try { const actual = await run(); cases.push({ id, expected, actual, status: actual.ok ? 'PASS' : 'FAIL' }) }
   catch (error) { cases.push({ id, expected, status: 'BLOCKED', actual: String(error.message).slice(0, 350) }) }
 }
-const httpCases = [['/', 307], ['/login', 200], ['/signup', 200], ['/forgot-password', 200], ['/reset-password', 200], ['/portal', 200], ['/dashboard', 307], ['/manifest.json', 200], ['/sw.js', 200], ['/api/portal/submissions', 400], ['/api/v1/forms', 401]]
+const httpCases = [['/', 307], ['/login', 200], ['/signup', 200], ['/forgot-password', 200], ['/reset-password', 200], ['/portal', 200], ['/dashboard', 307], ['/manifest.json', 200], ['/sw.js', 200], ['/api/portal/submissions', candidateContract ? 401 : 400], ['/api/v1/forms', 401]]
 for (const [path, expected] of process.argv.includes('--browser-only') ? [] : httpCases) {
   await check(`GET ${path}`, expected, async () => {
     const r = await fetch(origin + path, { redirect: 'manual', signal: AbortSignal.timeout(8000) }); await r.body?.cancel()
     return { ok: r.status === expected, status: r.status, server: r.headers.get('server'), location: r.headers.get('location')?.split('?')[0], hsts: r.headers.has('strict-transport-security'), csp: r.headers.has('content-security-policy') }
+  })
+  await persist()
+}
+if (candidateContract && !process.argv.includes('--browser-only')) {
+  await check('Candidate CSP policy', 'object-src none and base-uri self', async () => {
+    const response = await fetch(origin + '/login', { signal: AbortSignal.timeout(8000) })
+    await response.body?.cancel()
+    const policy = response.headers.get('content-security-policy') || ''
+    return { ok: /(?:^|;)\s*object-src\s+'none'\s*(?:;|$)/.test(policy) && /(?:^|;)\s*base-uri\s+'self'\s*(?:;|$)/.test(policy), present: Boolean(policy) }
   })
   await persist()
 }
