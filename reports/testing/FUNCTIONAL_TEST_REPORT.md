@@ -1,9 +1,9 @@
 # Functional verification
 
-Verified 5 December 2026 (Asia/Calcutta). Branch: `remediation-production-readiness`.
+Verified 5 December 2026 (Asia/Calcutta), branch `remediation-production-readiness`.
 
-Nineteen production-mode workflows passed in each of Chromium, Linux Firefox and WebKit. Coverage includes login, builder CRUD and drag/reorder, publication/rollback, required fields, all implemented field types, conditional/sectioned/conversational navigation, CSV/filter/summary access, password/login/OTP gates, portal identity, developer keys, private uploads and PDF readback, profile/branding, local-folder isolation, SMTP confirmation/recovery, deletion and multi-stage approval races.
+All 19 real workflows passed in each of Chromium, Linux Firefox and WebKit after migration 10. Owner/non-owner/anonymous boundaries, builder/publish/rollback, uploads, signed downloads, approvals, OTP, confirmation/recovery, portal, profiles, CSV, responsive and local-account state checks passed. See FINAL_TEST_REPORT.md for exact counts.
 
-The 23 database cases independently verify actual ownership, session refresh, private tables, rollback, concurrency, persistence after stack recovery and cascades.
+Production schema-only tests exercised every RPC under intended roles, exposed legacy policies before migration and verified denial after migration. Actual Storage API tests reject forged prefixes, foreign/private reads, overwrite/delete and unsafe image MIME while preserving intended public image display.
 
-The 41 applicable groups have 37 scoped local passes and four partial groups. See [FEATURE_TEST_MATRIX.md](FEATURE_TEST_MATRIX.md); OAuth, real dictation, shared collaboration, customer-specific delivery and undeployed production behavior are not included in scoped passes.
+37 groups meet scoped local/vendor acceptance, four remain partial and two are N/A. Enabled OAuth providers do not establish real OAuth acceptance while canonical redirects are misconfigured. No authenticated production write was performed.

@@ -1,9 +1,9 @@
 # Error handling verification
 
-Verified 5 December 2026 (Asia/Calcutta). Branch: `remediation-production-readiness`.
+Verified 5 December 2026 (Asia/Calcutta), branch `remediation-production-readiness`.
 
-Verified contracts include 400 for malformed/invalid payloads, 401 for missing sessions, 403/404 for inaccessible resources, 409 for stale updates/consumed approvals/booking conflicts, 429 for OTP limits and opaque 5xx failures for unavailable persistence/delivery. Missing public forms return 404.
+Malformed inputs, unauthorized sessions, inaccessible resources, stale/consumed approvals, booking/quota contention and OTP rate limits retain regression coverage. Logs no longer expose OTPs/responses/provider error objects in the candidate.
 
-OTP/provider/database errors do not expose codes, recipient details or raw backend error objects. The owner responses page shows an error state rather than logging response data. Confirmation-required signup shows a confirmation message. Password proofs and OTP proofs are required by the server, rather than trusting UI state.
+Migration 10 removes anonymous table privileges: raw reads must fail with SQLSTATE 42501 and null data. Authenticated non-owners must receive zero rows without errors. The database tests now assert both explicitly. Storage tests reject unauthorized/missing resources with 400/401/403/404, require 415 for unsupported image MIME, and never count a 5xx as a correct authorization denial.
 
-Real database rollback tests preserve earlier rows on invalid child operations. Optional external delivery remains best effort; successful persistence does not establish successful email/webhook delivery. All six live AI functions generated verified provider outputs. Official vendor delivery simulation and public echo acceptance passed; real mailbox delivery remains unverified.
+The final full regression, lint and types passed. Production Preview build failure is the confirmed missing Supabase URL; legacy production portal 400 is an old contract, not a candidate pass. Hosted recovery, provider delivery and Auth URL acceptance remain release gates.
