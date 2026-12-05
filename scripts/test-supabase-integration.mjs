@@ -35,6 +35,24 @@ try {
   await check('two real identities authenticate and own separate sessions', async () => {
     assert.equal((await owner.client.auth.getUser()).data.user.id, owner.id)
     assert.equal((await other.client.auth.getUser()).data.user.id, other.id)
+    assert.equal((await owner.client.auth.refreshSession()).error, null)
+    assert.equal((await owner.client.auth.getUser()).data.user.id, owner.id)
+  })
+  await check('profile ownership and private verification tables enforce RLS', async () => {
+    assert.equal((await owner.client.from('org_profiles').insert({ user_id: owner.id, org_name: 'Private owner organization' })).error, null)
+    assert.equal((await owner.client.from('profiles').insert({ id: owner.id, display_name: 'Private owner profile' })).error, null)
+    for (const [table, column] of [['org_profiles', 'user_id'], ['profiles', 'id']]) {
+      assert.deepEqual((await other.client.from(table).select('*').eq(column, owner.id)).data, [])
+      assert.deepEqual((await other.client.from(table).update(table === 'profiles' ? { display_name: 'Forbidden' } : { org_name: 'Forbidden' }).eq(column, owner.id).select()).data, [])
+    }
+    for (const client of [anonymous, owner.client, other.client]) {
+      for (const table of ['email_otp_verifications', 'formsetu_submission_keys', 'formsetu_rate_limits', 'file_uploads']) {
+        const result = await client.from(table).select('*').limit(1)
+        if (result.error) assert.equal(result.error.code, '42501')
+        else assert.deepEqual(result.data, [])
+      }
+    }
+    assert.ok((await other.client.from('org_profiles').insert({ user_id: owner.id })).error)
   })
   await check('verification rate limits are atomic and inaccessible to respondents', async () => {
     const p_key = randomUUID()
