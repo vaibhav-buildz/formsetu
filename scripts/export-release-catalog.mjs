@@ -30,7 +30,9 @@ try {
  assert.equal(output.rows?.length,1,'Expected a single catalog export row')
  const raw = output.rows[0].jsonb_build_object
  const catalog = typeof raw === 'string' ? JSON.parse(raw) : raw
- assert.ok(catalog?.tables && catalog?.functions,'Missing catalog fields')
+ // SQL aggregates return null for an empty function inventory. Export that
+ // evidence so the security verifier can report missing RPCs explicitly.
+ assert.ok(Array.isArray(catalog?.tables) && Object.hasOwn(catalog,'functions'),'Missing catalog fields')
  await writeFile(filename,JSON.stringify(catalog,null,2))
  console.log(`Exported read-only ${local ? 'local' : 'production'} catalog to ${filename}; run verify-release-catalog.mjs and review policies manually`)
 } catch (error) {
