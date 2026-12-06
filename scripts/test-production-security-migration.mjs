@@ -47,7 +47,34 @@ try {
  assert.equal((await as('anon',users[1],`select count(*) from storage.objects where bucket_id='response-files' and name='${form}/fixture.txt'`)).trim(),'1')
  results.push({ name: 'Schema-only replica reproduces legacy OTP, raw-form and private-file read gaps',status: 'PASS' })
  const migrations = (await readdir('supabase/migrations')).filter(name => name.endsWith('.sql')).sort()
- for (const name of migrations) await sql(await readFile(`supabase/migrations/${name}`,'utf8'))
+ const expansion = [
+  '202612040001_atomic_operations.sql',
+  '202612040002_atomic_form_creation.sql',
+  '202612050001_verification_rate_limits.sql',
+  '202612050002_atomic_analytics.sql',
+ ]
+ assert.deepEqual(migrations.slice(0, expansion.length), expansion, 'Review expansion boundaries when migration order changes')
+ const legacySurface = `select jsonb_build_object(
+  'policies',(select jsonb_agg(to_jsonb(p) order by schemaname,tablename,policyname) from pg_policies p
+    where schemaname='storage' or (schemaname='public' and tablename in ('forms','questions','responses','file_uploads','email_otp_verifications','org_profiles'))),
+  'grants',(select jsonb_agg(jsonb_build_array(relname,relacl) order by relname) from pg_class
+    where relnamespace='public'::regnamespace and relname in ('forms','questions','responses','file_uploads','email_otp_verifications','org_profiles')),
+  'buckets',(select jsonb_agg(to_jsonb(b) order by id) from storage.buckets b))`
+ const beforeExpand = JSON.parse(await sql(legacySurface))
+ const apply = async name => sql(await readFile(`supabase/migrations/${name}`,'utf8'))
+ for (const name of expansion) await apply(name)
+ assert.deepEqual(JSON.parse(await sql(legacySurface)), beforeExpand)
+ assert.equal((await as('anon',users[1],`select count(*) from public.forms where id='${form}'`)).trim(),'1')
+ assert.equal((await as('anon',users[1],`select count(*) from public.questions where id='${question}'`)).trim(),'1')
+ const legacyResponse = randomUUID()
+ assert.equal((await as('service_role',users[0],`
+  insert into public.responses(id,form_id,answers,metadata) values('${legacyResponse}','${form}','{}','{}');
+  insert into public.file_uploads(response_id,question_id,storage_path) values('${legacyResponse}','${question}','${form}/fixture.txt');
+  select count(*) from public.file_uploads where response_id='${legacyResponse}'
+ `)).trim(),'1')
+ assert.equal(await scalar("select count(*) from pg_trigger where tgrelid='public.responses'::regclass and tgname in ('formsetu_booking_guard','formsetu_upload_links');"),'0')
+ results.push({ name: 'Four-file expansion preserves legacy policies, grants, buckets and submission path',status: 'PASS',migrationCount: expansion.length })
+ for (const name of migrations.slice(expansion.length)) await apply(name)
  assert.equal(await scalar("select has_table_privilege('anon','public.forms','select') or has_table_privilege('authenticated','public.email_otp_verifications','select') or has_table_privilege('anon','public.responses','insert');"),'f')
  assert.equal((await as('authenticated',users[0],`select count(*) from public.forms where id='${form}'`)).trim(),'1')
  assert.equal((await as('authenticated',users[1],`select count(*) from public.forms where id='${form}'`)).trim(),'0')
