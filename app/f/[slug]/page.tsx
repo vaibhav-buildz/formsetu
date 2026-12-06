@@ -1,6 +1,7 @@
-import { createServerClient } from "@supabase/ssr"
-import { cookies } from "next/headers"
+import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
 import { PublicFormFill } from "@/components/form-builder/PublicFormFill"
+import { publicFormSettings, publicQuestion } from "@/lib/public-form"
+import { notFound } from "next/navigation"
 
 export const dynamic = "force-dynamic"
 export const revalidate = 0
@@ -11,29 +12,8 @@ export default async function PublicFormPage({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = await params
-  const cookieStore = await cookies()
-
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll()
-        },
-        setAll(cookiesToSet) {
-          try {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            )
-          } catch {}
-        },
-      },
-    }
-  )
-
   // Fetch published form by slug
-  const { data: form, error: formError } = await supabase
+  const { data: form, error: formError } = await createSupabaseAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
     .from("forms")
     .select("*")
     .eq("slug", slug)
@@ -41,18 +21,7 @@ export default async function PublicFormPage({
     .maybeSingle()
 
   if (formError || !form) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <div className="text-center space-y-3 max-w-md">
-          <h1 className="text-2xl font-bold text-foreground">
-            Form Not Available
-          </h1>
-          <p className="text-muted-foreground text-sm">
-            This form is either not published or does not exist.
-          </p>
-        </div>
-      </div>
-    )
+    notFound()
   }
 
   // Check form expiry
@@ -92,16 +61,7 @@ export default async function PublicFormPage({
       process.env.SUPABASE_SERVICE_ROLE_KEY ||
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 
-    const adminSupabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      serviceRoleKey!,
-      {
-        cookies: {
-          getAll() { return cookieStore.getAll() },
-          setAll() {},
-        }
-      }
-    )
+    const adminSupabase = createSupabaseAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceRoleKey!)
 
     const { count: responseCount, error: countError } = await adminSupabase
       .from("responses")
@@ -111,7 +71,7 @@ export default async function PublicFormPage({
     initialResponseCount = responseCount ?? 0
 
     if (countError) {
-      console.error("Error querying response count:", countError)
+      console.error("Error querying response count:")
     }
 
     if (initialResponseCount >= responseLimitNum) {
@@ -131,7 +91,7 @@ export default async function PublicFormPage({
   }
 
   // Fetch questions for this form ordered by position
-  const { data: questions } = await supabase
+  const { data: questions } = await createSupabaseAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
     .from("questions")
     .select("*")
     .eq("form_id", form.id)
@@ -139,8 +99,8 @@ export default async function PublicFormPage({
 
   return (
     <PublicFormFill
-      form={form}
-      questions={questions || []}
+      form={{ id: form.id, title: form.title, description: form.description, slug: form.slug, settings: publicFormSettings(form.settings) }}
+      questions={(questions || []).map(publicQuestion)}
       initialResponseCount={initialResponseCount}
     />
   )

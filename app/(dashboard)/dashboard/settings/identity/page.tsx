@@ -1,7 +1,8 @@
 "use client"
 
+import Image from "next/image"
 import * as React from "react"
-import { useForm } from "react-hook-form"
+import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 
 import { createClient } from "@/lib/supabase"
@@ -86,7 +87,7 @@ export default function IdentitySettingsPage() {
     },
   })
 
-  const logoUrl = form.watch("logo_url")
+  const logoUrl = useWatch({ control: form.control, name: "logo_url" })
 
   React.useEffect(() => {
     async function loadOrgProfile() {
@@ -106,12 +107,12 @@ export default function IdentitySettingsPage() {
           .maybeSingle()
 
         if (error) {
-          console.error("Error fetching profile:", error)
+          console.error("Error fetching profile:")
         } else if (data) {
           form.reset({
             logo_url: data.logo_url || "",
             org_name: data.org_name || "",
-            org_type: (data.org_type as any) || "Company",
+            org_type: orgProfileSchema.shape.org_type.safeParse(data.org_type).data || "Company",
             tagline: data.tagline || "",
             primary_color: data.primary_color || "#C4622D",
             accent_color: data.accent_color || "#1F6F6B",
@@ -119,8 +120,8 @@ export default function IdentitySettingsPage() {
             contact_email: data.contact_email || "",
           })
         }
-      } catch (err) {
-        console.error("Unexpected error loading profile:", err)
+      } catch  {
+        console.error("Unexpected error loading profile:")
       } finally {
         setFetching(false)
       }
@@ -156,7 +157,7 @@ export default function IdentitySettingsPage() {
         .upload(filePath, file, { upsert: true })
 
       if (uploadErr) {
-        console.error("Storage upload error:", uploadErr)
+        console.error("Storage upload error:")
         setUploadError(uploadErr.message)
         return
       }
@@ -168,8 +169,9 @@ export default function IdentitySettingsPage() {
       if (publicUrlData?.publicUrl) {
         form.setValue("logo_url", publicUrlData.publicUrl)
       }
-    } catch (err: any) {
-      console.error("Logo upload exception:", err)
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+      console.error("Logo upload exception:")
       setUploadError(err?.message || "Failed to upload logo image.")
     } finally {
       setUploadingLogo(false)
@@ -210,7 +212,7 @@ export default function IdentitySettingsPage() {
         .upsert(payload, { onConflict: "user_id" })
 
       if (error) {
-        console.error("Supabase upsert error:", error)
+        console.error("Supabase upsert error:")
         setErrorMessage(error.message)
         return
       }
@@ -219,8 +221,9 @@ export default function IdentitySettingsPage() {
       setTimeout(() => {
         setSuccessMessage(null)
       }, 3000)
-    } catch (err: any) {
-      console.error("Save profile error:", err)
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+      console.error("Save profile error:")
       setErrorMessage(err?.message || "An unexpected error occurred.")
     } finally {
       setLoading(false)
@@ -262,7 +265,7 @@ export default function IdentitySettingsPage() {
                   {logoUrl ? (
                     <div className="flex items-center gap-4">
                       <div className="relative h-20 w-20 overflow-hidden rounded-md border border-border bg-background p-1">
-                        <img
+                        <Image unoptimized width={128} height={128}
                           src={logoUrl}
                           alt="Organisation Logo"
                           className="h-full w-full object-contain"

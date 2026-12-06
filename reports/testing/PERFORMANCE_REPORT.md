@@ -1,5 +1,9 @@
-# PERFORMANCE REPORT
+# Performance evidence
 
-Final local development run used fixture services. The warmed invalid AI audit request yielded {"requests":20,"concurrency":4,"medianMs":26.15269999999873,"p95Ms":36.79750000000058,"maxMs":42.84240000000136}. Browser DOMContentLoaded ranged from 65.6 to 4094.6 ms across 39 navigations. Initial Next compilation and redirect time are included. These figures exclude database and Gemini time. Production load, query plans, connection leaks, and long-running memory trends remain unverified. No production load was attempted.
+Verified 5 December 2026 (Asia/Calcutta), branch `remediation-production-readiness`.
 
-[Local case data](../../coverage/formsetu-audit/follow-up/results.json)
+The local fixture validation microbenchmark used 20 invalid-input requests at concurrency four. Observed details: {"requests": 20, "concurrency": 4, "medianMs": 9.14745000000039, "p95Ms": 9.38890000000174, "maxMs": 9.677299999999377}. This is not a production write/load/SLA measurement.
+
+Real transaction tests cover six quota contenders, twenty analytics increments, eight booking contenders, concurrent snapshot/approval/certificate operations and rollback. They prove invariants, not capacity. Seven additional lookup indexes are prepared in migration 10; production currently has only primary/unique indexes. New indexes/FK validation can lock tables during cutover; latest aggregate counts are small but can change, so maintenance timing must be measured on the approved restore target.
+
+All three engines and responsive workflows passed. No production soak/provider saturation test or RPO/RTO guarantee is claimed. Hosted restore and controlled candidate acceptance remain gates.

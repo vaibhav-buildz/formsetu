@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server"
 import { auditFormWithAI } from "@/lib/ai"
+import { createAuthenticatedClient } from "@/lib/server-auth"
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json()
+    const raw = await request.text()
+    if (new TextEncoder().encode(raw).byteLength > 128 * 1024) return NextResponse.json({ error: "Request too large" }, { status: 413 })
+    const body = JSON.parse(raw)
     const { formTitle, formDescription, questions } = body
 
     if (!questions || !Array.isArray(questions)) {
@@ -13,6 +16,9 @@ export async function POST(request: Request) {
       )
     }
 
+    const client = await createAuthenticatedClient()
+    const { data: { user } } = await client.auth.getUser()
+    if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     const audit = await auditFormWithAI(
       formTitle || "Untitled Form",
       formDescription || "",
@@ -20,10 +26,12 @@ export async function POST(request: Request) {
     )
 
     return NextResponse.json(audit)
-  } catch (error: any) {
-    console.error("AI Audit error:", error)
+  } catch (caughtError) {
+    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    if (error instanceof SyntaxError) return NextResponse.json({ error: "Invalid JSON" }, { status: 400 })
+    console.error("Request operation failed")
     return NextResponse.json(
-      { error: error?.message || "Failed to audit form" },
+      { error: "Unable to complete request" },
       { status: 500 }
     )
   }

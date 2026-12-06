@@ -7,6 +7,7 @@ import { nanoid } from "nanoid"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card } from "@/components/ui/card"
+import type { FormSettings } from "@/types/forms"
 import { QuestionCard, type Question } from "./QuestionCard"
 import { QuestionSettings } from "./QuestionSettings"
 import { Copy, Check, Settings, Split, Sparkles, Palette, Share2, History } from "lucide-react"
@@ -38,10 +39,10 @@ interface FormBuilderProps {
     title: string
     slug: string
     status: string
-    settings?: Record<string, any>
-    [key: string]: any
+    settings?: FormSettings
+    description?: string
   }
-  initialQuestions?: any[]
+  initialQuestions?: Question[]
 }
 
 const QUESTION_TYPES = [
@@ -56,6 +57,10 @@ const QUESTION_TYPES = [
   { id: "slot_booking", label: "Slot Booking" },
 ]
 
+const subscribeMount = () => () => {}
+const getMounted = () => true
+const getServerMounted = () => false
+
 export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBuilderProps) {
   const router = useRouter()
   const [form, setForm] = React.useState(initialForm)
@@ -68,29 +73,23 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
   const [selectedQuestionId, setSelectedQuestionId] = React.useState<string | null>(null)
   const [isPublishing, setIsPublishing] = React.useState(false)
   const [copied, setCopied] = React.useState(false)
-  const [publicUrl, setPublicUrl] = React.useState("")
   const [isSettingsOpen, setIsSettingsOpen] = React.useState(false)
   const [isAuditorOpen, setIsAuditorOpen] = React.useState(false)
   const [isShareOpen, setIsShareOpen] = React.useState(false)
   const [isThemeOpen, setIsThemeOpen] = React.useState(false)
   const [isHistoryOpen, setIsHistoryOpen] = React.useState(false)
-  const [isMounted, setIsMounted] = React.useState(false)
+  const isMounted = React.useSyncExternalStore(subscribeMount, getMounted, getServerMounted)
+  const publicUrl = isMounted ? `${window.location.origin}/f/${slug}` : ""
   const [mobileTab, setMobileTab] = React.useState<"palette" | "canvas" | "inspector">("canvas")
   const [slugChangedNotice, setSlugChangedNotice] = React.useState<string | null>(null)
 
 
-  React.useEffect(() => {
-    setIsMounted(true)
-  }, [])
+
 
 
   const isLocked = status === "published"
 
-  React.useEffect(() => {
-    if (typeof window !== "undefined") {
-      setPublicUrl(`${window.location.origin}/f/${slug}`)
-    }
-  }, [slug])
+
 
   const sensors = useSensors(
     useSensor(PointerSensor, {
@@ -108,29 +107,12 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ title: titleToSave }),
-    }).catch((err) => console.error("Failed to update form title", err))
+    }).catch(() => console.error("Failed to update form title"))
   }
 
   const handlePublish = async () => {
     setIsPublishing(true)
     try {
-      // Flush all current questions to Supabase DB before publishing
-      const flushPromises = questions.map((q) =>
-        fetch(`/api/questions/${q.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            title: q.title.trim() || "Untitled Question",
-            description: q.description || "",
-            required: q.required,
-            options: q.options || [],
-            settings: q.settings || {},
-            rules: q.rules || [],
-          }),
-        })
-      )
-      await Promise.all(flushPromises)
-
       // Always generate a new unique slug when publishing from draft
       const newSlug = nanoid(10)
       const titleToSave = title.trim() || "Untitled Form"
@@ -142,7 +124,7 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
         publishedAt: new Date().toISOString(),
         questions: JSON.parse(JSON.stringify(questions)),
         title: titleToSave,
-        settings: form.settings || {},
+        settings: Object.fromEntries(Object.entries(form.settings || {}).filter(([key]) => key !== "versions")),
       }
       const updatedVersions = [...existingVersions, snapshot]
       const updatedSettings = {
@@ -150,34 +132,28 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
         versions: updatedVersions,
       }
 
-      const res = await fetch(`/api/forms/${form.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          status: "published",
-          slug: newSlug,
-          title: titleToSave,
-          settings: updatedSettings,
-        }),
+      const res = await fetch(`/api/forms/${form.id}/snapshot`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ publish: true, slug: newSlug, title: titleToSave, settings: updatedSettings, questions }),
       })
       if (res.ok) {
+        const saved = await res.json()
         setStatus("published")
         setSlug(newSlug)
         setForm((prev) => ({
           ...prev,
           slug: newSlug,
           status: "published",
-          settings: updatedSettings,
+          settings: saved.settings,
         }))
         if (typeof window !== "undefined") {
-          setPublicUrl(`${window.location.origin}/f/${newSlug}`)
         }
       } else {
         console.error("Failed to publish form")
       }
 
-    } catch (err) {
-      console.error("Error publishing form", err)
+    } catch  {
+      console.error("Error publishing form")
     } finally {
       setIsPublishing(false)
     }
@@ -185,26 +161,18 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
 
   const handleRollback = async (version: FormVersion) => {
     try {
-      setQuestions(version.questions)
-      setTitle(version.title)
-      setForm((prev) => ({ ...prev, title: version.title, settings: version.settings || prev.settings }))
-      await fetch(`/api/forms/${form.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          title: version.title,
-          settings: version.settings || form.settings,
-        }),
+      const response = await fetch(`/api/forms/${form.id}/snapshot`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ publish: false, title: version.title, settings: version.settings || form.settings, questions: version.questions }),
       })
-      for (const q of version.questions) {
-        await fetch(`/api/questions/${q.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(q),
-        }).catch(() => {})
-      }
-    } catch (err) {
-      console.error("Rollback error:", err)
+      if (!response.ok) throw new Error("Unable to restore version")
+      const restored = await response.json()
+      setQuestions(version.questions)
+      setTitle(restored.title)
+      setStatus("draft")
+      setForm(prev => ({ ...prev, ...restored }))
+    } catch  {
+      console.error("Rollback error:")
     }
   }
 
@@ -235,8 +203,8 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
       } else {
         console.error("Failed to unpublish form")
       }
-    } catch (err) {
-      console.error("Error unpublishing form", err)
+    } catch  {
+      console.error("Error unpublishing form")
     } finally {
       setIsPublishing(false)
     }
@@ -279,8 +247,8 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
           title: defaultTitle || "Untitled Question",
         }),
       })
-    } catch (error) {
-      console.error("Failed to persist question", error)
+    } catch  {
+      console.error("Failed to persist question")
     }
   }
 
@@ -318,8 +286,8 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(finalPayload),
         })
-      } catch (err) {
-        console.error("Failed to persist question update", err)
+      } catch  {
+        console.error("Failed to persist question update")
       }
     }, 400)
   }
@@ -332,8 +300,8 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
 
     try {
       await fetch(`/api/questions/${id}`, { method: "DELETE" })
-    } catch (error) {
-      console.error("Failed to delete question", error)
+    } catch  {
+      console.error("Failed to delete question")
     }
   }
 
@@ -357,7 +325,7 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
             formId: form.id,
             orderedIds: reordered.map((q) => q.id),
           }),
-        }).catch((error) => console.error("Failed to reorder questions", error))
+        }).catch(() => console.error("Failed to reorder questions"))
 
         return reordered
       })
@@ -513,20 +481,19 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
             open={isSettingsOpen}
             onOpenChange={setIsSettingsOpen}
             onSettingsSaved={(newSettings, newSlug) => {
-              console.log("[FormBuilder] onSettingsSaved received newSettings:", newSettings, "newSlug:", newSlug)
+
               setForm((prev) => {
                 const updated = {
                   ...prev,
                   settings: newSettings,
                   ...(newSlug ? { slug: newSlug } : {}),
                 }
-                console.log("[FormBuilder] Updated local form state:", updated)
+
                 return updated
               })
               if (newSlug) {
                 setSlug(newSlug)
                 const newUrl = `${window.location.origin}/f/${newSlug}`
-                setPublicUrl(newUrl)
                 if (status === "published" && newSlug !== slug) {
                   setSlugChangedNotice(newUrl)
                 }
@@ -711,8 +678,8 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
                       setQuestions((prev) => prev.map((q) => (q.id === tempId ? saved : q)))
                       setSelectedQuestionId(saved.id)
                     }
-                  } catch (err) {
-                    console.error("Error creating suggested question", err)
+                  } catch  {
+                    console.error("Error creating suggested question")
                   }
                 }}
               />
@@ -793,11 +760,11 @@ export function FormBuilder({ form: initialForm, initialQuestions = [] }: FormBu
                   ← Back to Canvas
                 </Button>
               </div>
-              <QuestionSettings 
+              <QuestionSettings
                 question={selectedQuestion}
-                questions={questions} 
+                questions={questions}
                 disabled={isLocked}
-                onUpdate={handleUpdateQuestion} 
+                onUpdate={handleUpdateQuestion}
               />
             </div>
           ) : (

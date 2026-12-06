@@ -78,7 +78,7 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
   )
 }
 
-export function LoginForm() {
+function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const returnTo = searchParams.get("returnTo") || "/dashboard"
@@ -128,15 +128,16 @@ export function LoginForm() {
       })
 
       if (authError) {
-        console.error("Supabase login error:", authError)
+        console.error("Supabase login error:")
         setError(authError.message)
         return
       }
 
       router.push(returnTo)
       router.refresh()
-    } catch (err: any) {
-      console.error("Unhandled login exception:", err)
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+      console.error("Unhandled login exception:")
       setError(err?.message || "An unexpected error occurred during login.")
     } finally {
       setLoading(false)
@@ -181,7 +182,7 @@ export function LoginForm() {
           </div>
 
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <form method="post" action="/login" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField
                 control={form.control}
                 name="email"
@@ -261,7 +262,7 @@ export function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <React.Suspense fallback={<div className="flex min-h-screen items-center justify-center">Loading...</div>}>
+    <React.Suspense fallback={<div className="flex min-h-screen items-center justify-center"><span>Loading...</span><noscript>Enable JavaScript to sign in securely.</noscript></div>}>
       <LoginForm />
     </React.Suspense>
   )

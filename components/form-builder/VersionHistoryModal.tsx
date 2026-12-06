@@ -1,7 +1,9 @@
 "use client"
 
+import type { Question } from "./QuestionCard"
+import type { FormSettings } from "@/types/forms"
 import React, { useState } from "react"
-import { History, RotateCcw, ArrowRight, CheckCircle2, FileText, AlertCircle } from "lucide-react"
+import { History, RotateCcw } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -15,17 +17,17 @@ export interface FormVersion {
   id: string
   versionNumber: number
   publishedAt: string
-  questions: any[]
+  questions: Question[]
   title: string
   description?: string
-  settings?: any
+  settings?: FormSettings
 }
 
 interface VersionHistoryModalProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   versions: FormVersion[]
-  currentQuestions: any[]
+  currentQuestions: Question[]
   onRollback: (version: FormVersion) => void
 }
 
@@ -36,25 +38,18 @@ export function VersionHistoryModal({
   currentQuestions = [],
   onRollback,
 }: VersionHistoryModalProps) {
-  const [selectedVersion, setSelectedVersion] = useState<FormVersion | null>(
-    versions[versions.length - 1] || null
-  )
-
-  React.useEffect(() => {
-    if (versions.length > 0 && !selectedVersion) {
-      setSelectedVersion(versions[versions.length - 1])
-    }
-  }, [versions])
+  const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null)
+  const selectedVersion = versions.find(version => version.id === selectedVersionId) || versions[versions.length - 1] || null
 
   // Compute diff between currentQuestions and selectedVersion.questions
   const computeDiff = (v: FormVersion | null) => {
     if (!v) return { added: [], removed: [], unchanged: [] }
     const currentMap = new Map(currentQuestions.map((q) => [q.id, q]))
-    const versionMap = new Map(v.questions.map((q: any) => [q.id, q]))
+    const versionMap = new Map(v.questions.map((q) => [q.id, q]))
 
-    const added: any[] = []
-    const removed: any[] = []
-    const unchanged: any[] = []
+    const added: Question[] = []
+    const removed: Question[] = []
+    const unchanged: Question[] = []
 
     currentQuestions.forEach((q) => {
       if (!versionMap.has(q.id)) {
@@ -64,7 +59,7 @@ export function VersionHistoryModal({
       }
     })
 
-    v.questions.forEach((q: any) => {
+    v.questions.forEach((q) => {
       if (!currentMap.has(q.id)) {
         removed.push(q) // in version but not in current
       }
@@ -109,7 +104,7 @@ export function VersionHistoryModal({
                     <button
                       key={v.id}
                       type="button"
-                      onClick={() => setSelectedVersion(v)}
+                      onClick={() => setSelectedVersionId(v.id)}
                       className={`w-full text-left p-3 rounded-xl border transition ${
                         isSelected
                           ? "border-primary bg-primary/10 text-foreground font-semibold"
@@ -168,7 +163,7 @@ export function VersionHistoryModal({
                       </div>
                     ) : (
                       <div className="space-y-2 text-xs">
-                        {diff.removed.map((q: any) => (
+                        {diff.removed.map((q) => (
                           <div
                             key={q.id}
                             className="flex items-center gap-2 p-2 rounded-lg bg-destructive/10 text-destructive border border-destructive/20"
@@ -176,7 +171,7 @@ export function VersionHistoryModal({
                             <span className="font-bold">+ Exists in v{selectedVersion.versionNumber}</span> (removed in current draft): {q.title || "Untitled"} ({q.type})
                           </div>
                         ))}
-                        {diff.added.map((q: any) => (
+                        {diff.added.map((q) => (
                           <div
                             key={q.id}
                             className="flex items-center gap-2 p-2 rounded-lg bg-success/10 text-success border border-success/20"
@@ -193,7 +188,7 @@ export function VersionHistoryModal({
                         Questions in v{selectedVersion.versionNumber} ({selectedVersion.questions?.length || 0}):
                       </label>
                       <div className="space-y-1.5 max-h-48 overflow-y-auto">
-                        {selectedVersion.questions?.map((q: any, idx: number) => (
+                        {selectedVersion.questions?.map((q, idx: number) => (
                           <div
                             key={q.id || idx}
                             className="flex items-center justify-between p-2 rounded-lg border border-border bg-card text-xs"

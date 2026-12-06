@@ -1,3 +1,4 @@
+import type { QuestionSettings } from "@/types/forms"
 import * as React from "react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -22,7 +23,7 @@ export interface Question {
   required: boolean
   position: number
   options?: string[]
-  settings?: any
+  settings?: QuestionSettings
   rules?: QuestionRule[]
 }
 

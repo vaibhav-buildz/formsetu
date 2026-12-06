@@ -43,8 +43,10 @@ export function SlotBookingPicker({
 
   const [selectedDate, setSelectedDate] = React.useState<string>(parsedValue.date || "")
   const [selectedSlot, setSelectedSlot] = React.useState<string>(parsedValue.slot || "")
-  const [bookedSlots, setBookedSlots] = React.useState<string[]>([])
-  const [loadingSlots, setLoadingSlots] = React.useState(false)
+  const [slotCache, setBookedSlots] = React.useState<string[]>([])
+  const [loadedDate, setLoadedDate] = React.useState("")
+  const loadingSlots = Boolean(selectedDate && loadedDate !== selectedDate)
+  const bookedSlots = loadedDate === selectedDate ? slotCache : []
 
   // Generate all time slots for the configured window
   const allSlots = React.useMemo(() => {
@@ -75,33 +77,31 @@ export function SlotBookingPicker({
   // Fetch booked slots whenever selectedDate changes
   React.useEffect(() => {
     if (!selectedDate) {
-      setBookedSlots([])
       return
     }
 
     let isCancelled = false
-    setLoadingSlots(true)
 
-    fetch(`/api/forms/${formId}/slots?date=${selectedDate}`)
+    fetch(`/api/forms/${formId}/slots?date=${selectedDate}&questionId=${encodeURIComponent(questionId)}`)
       .then((res) => (res.ok ? res.json() : { bookedSlots: [] }))
       .then((data) => {
         if (!isCancelled) {
           setBookedSlots(data.bookedSlots || [])
         }
       })
-      .catch((err) => {
-        console.warn("Could not fetch booked slots:", err)
+      .catch(() => {
+        console.warn("Could not fetch booked slots:")
       })
       .finally(() => {
         if (!isCancelled) {
-          setLoadingSlots(false)
+          setLoadedDate(selectedDate)
         }
       })
 
     return () => {
       isCancelled = true
     }
-  }, [selectedDate, formId])
+  }, [selectedDate, formId, questionId])
 
   const handleSelectDate = (d: string) => {
     setSelectedDate(d)

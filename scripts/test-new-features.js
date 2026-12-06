@@ -1,5 +1,5 @@
-const fs = require("fs")
-const { createClient } = require("@supabase/supabase-js")
+import fs from "fs"
+import { createClient } from "@supabase/supabase-js"
 
 // Load .env.local
 const envText = fs.readFileSync(".env.local", "utf-8")
@@ -39,7 +39,7 @@ async function runFeatureTests() {
     
     if (testUser) {
       // Create a test form directly to test Developer API
-      const { data: form, error: fErr } = await supabaseAdmin
+      const { data: form } = await supabaseAdmin
         .from("forms")
         .insert({
           user_id: testUser.id,

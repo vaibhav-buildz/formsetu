@@ -1,3 +1,4 @@
+import { formInputSchema } from "@/lib/form-schema"
 import { NextRequest, NextResponse } from "next/server"
 import { createServerClient } from "@supabase/ssr"
 import { cookies } from "next/headers"
@@ -33,52 +34,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    const body = await req.json()
-    const { title, description, questions = [], settings = {} } = body
-
-    const slug = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 30)}-${nanoid(6)}`
-
-    // Create form
-    const { data: form, error: formError } = await supabase
-      .from("forms")
-      .insert({
-        user_id: user.id,
-        title,
-        description: description || "",
-        slug,
-        status: "draft",
-        settings,
-      })
-      .select()
-      .single()
-
-    if (formError || !form) {
-      return NextResponse.json({ error: formError?.message || "Failed to create form" }, { status: 500 })
-    }
-
-    // Insert questions if provided
-    if (questions.length > 0) {
-      const formattedQuestions = questions.map((q: any, idx: number) => ({
-        form_id: form.id,
-        title: q.title,
-        type: q.type,
-        required: Boolean(q.required),
-        position: idx,
-        options: q.options || null,
-        settings: q.settings || {},
-      }))
-
-      const { error: questionsError } = await supabase
-        .from("questions")
-        .insert(formattedQuestions)
-
-      if (questionsError) {
-        console.warn("Questions insert error:", questionsError)
-      }
-    }
+    const parsed = formInputSchema.safeParse(await req.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: "Invalid form payload" }, { status: 400 })
+    const { title, description, questions, settings } = parsed.data
+    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 30) + "-" + nanoid(6)
+    const { data: form, error } = await supabase.rpc("formsetu_create_form", {
+      p_form: { user_id: user.id, title, description, slug, status: "draft", settings },
+      p_questions: questions,
+    })
+    if (error || !form) return NextResponse.json({ error: "Unable to create form" }, { status: 503 })
 
     return NextResponse.json({ formId: form.id, slug: form.slug })
-  } catch (err: any) {
-    return NextResponse.json({ error: err.message }, { status: 500 })
+  } catch  {
+
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }

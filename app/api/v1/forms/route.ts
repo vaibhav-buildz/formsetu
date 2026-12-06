@@ -1,6 +1,18 @@
 import { NextRequest, NextResponse } from "next/server"
 import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
 import { nanoid } from "nanoid"
+import { z } from "zod"
+
+const createFormSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  description: z.string().max(10000).default(""),
+  questions: z.array(z.object({
+    title: z.string().max(2000).optional(), type: z.string().max(50).optional(),
+    required: z.boolean().optional(), options: z.array(z.string()).max(200).optional(),
+    settings: z.record(z.string(), z.unknown()).optional(),
+  })).max(200).default([]),
+  settings: z.record(z.string(), z.unknown()).default({}),
+})
 
 const supabaseAdmin = createSupabaseAdminClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -56,11 +68,12 @@ export async function GET(req: NextRequest) {
     const { data: forms, error } = await supabaseAdmin
       .from("forms")
       .select("id, title, description, slug, status, created_at, settings")
+      .eq("settings->>developer_api_key", token)
       .order("created_at", { ascending: false })
       .limit(50)
 
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
     }
 
     const formattedForms = (forms || []).map((f) => ({
@@ -78,9 +91,10 @@ export async function GET(req: NextRequest) {
       total: formattedForms.length,
       forms: formattedForms,
     })
-  } catch (err: any) {
-    console.error("V1 GET /forms error:", err)
-    return NextResponse.json({ error: err.message || "Internal server error" }, { status: 500 })
+  } catch  {
+
+    console.error("Request operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }
 
@@ -102,60 +116,27 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const body = await req.json()
-    const { title, description, questions = [], settings = {} } = body
+    const parsed = createFormSchema.safeParse(await req.json().catch(() => null))
+    if (!parsed.success) return NextResponse.json({ error: "Invalid form payload" }, { status: 400 })
+    const { title, description, questions, settings } = parsed.data
 
-    if (!title || typeof title !== "string") {
-      return NextResponse.json({ error: "Missing or invalid 'title' parameter." }, { status: 400 })
-    }
-
-    // Find any existing system/admin user or fallback user_id
+    // Resolve the key's owner before creating records.
     const { data: existingForm } = await supabaseAdmin
       .from("forms")
       .select("user_id")
+      .eq("settings->>developer_api_key", token)
       .limit(1)
       .maybeSingle()
 
-    const userId = existingForm?.user_id || "00000000-0000-0000-0000-000000000000"
+    if (!existingForm) return NextResponse.json({ error: "Invalid API key" }, { status: 403 })
+    const userId = existingForm.user_id
     const formSlug = nanoid(10)
 
-    const { data: newForm, error: formError } = await supabaseAdmin
-      .from("forms")
-      .insert([
-        {
-          user_id: userId,
-          title: title.trim(),
-          description: description || "",
-          slug: formSlug,
-          status: "draft",
-          settings: {
-            ...settings,
-            createdViaApi: true,
-            developer_api_key: token,
-          },
-        },
-      ])
-      .select()
-      .single()
-
-    if (formError || !newForm) {
-      return NextResponse.json({ error: formError?.message || "Failed to create form" }, { status: 500 })
-    }
-
-    // Insert questions if provided
-    if (Array.isArray(questions) && questions.length > 0) {
-      const questionRows = questions.map((q: any, idx: number) => ({
-        form_id: newForm.id,
-        title: q.title || `Question ${idx + 1}`,
-        type: q.type || "short_text",
-        required: Boolean(q.required),
-        options: q.options || [],
-        position: idx,
-        settings: q.settings || {},
-      }))
-
-      await supabaseAdmin.from("questions").insert(questionRows)
-    }
+    const { data: newForm, error: formError } = await supabaseAdmin.rpc("formsetu_create_form", {
+      p_form: { user_id: userId, title: title.trim(), description, slug: formSlug, status: "draft", settings: { ...settings, createdViaApi: true, developer_api_key: token } },
+      p_questions: questions.map(q => ({ ...q, type: q.type || "short_text" })),
+    })
+    if (formError || !newForm) return NextResponse.json({ error: "Unable to create form" }, { status: 503 })
 
     return NextResponse.json({
       success: true,
@@ -169,8 +150,9 @@ export async function POST(req: NextRequest) {
         publicUrl: `/f/${newForm.slug}`,
       },
     })
-  } catch (err: any) {
-    console.error("V1 POST /forms error:", err)
-    return NextResponse.json({ error: err.message || "Internal server error" }, { status: 500 })
+  } catch  {
+
+    console.error("Request operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }

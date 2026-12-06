@@ -1,7 +1,10 @@
 "use client"
+import { evaluateRules, parseSections, validateQuestion } from "@/lib/form-validation"
+import type { FormSettings, QuestionSettings, Answers, SubmissionResult } from "@/types/forms"
+
 
 import * as React from "react"
-import { useForm, Controller } from "react-hook-form"
+import { useForm, Controller, type ControllerRenderProps, type FieldErrors, useWatch } from "react-hook-form"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PasswordInput } from "@/components/ui/password-input"
@@ -19,7 +22,7 @@ import {
 } from "@/components/ui/select"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase"
-import { CheckCircle2, Loader2, Lock, Upload, FileText, Trash2, Mail, Sparkles, Award, Globe, Wifi, WifiOff, Phone, HelpCircle, Mic } from "lucide-react"
+import { CheckCircle2, Loader2, Lock, Upload, FileText, Trash2, Mail, Sparkles, Award, Globe, WifiOff } from "lucide-react"
 import { z } from "zod"
 import { SUPPORTED_LANGUAGES, useLanguage, LanguageToggle } from "@/lib/i18n"
 import { SignatureCanvas } from "@/components/form-viewer/SignatureCanvas"
@@ -38,10 +41,18 @@ function formatBytes(bytes: number, decimals = 1) {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + " " + sizes[i]
 }
 
+function subscribeOnline(notify: () => void) {
+  window.addEventListener("online", notify)
+  window.addEventListener("offline", notify)
+  return () => { window.removeEventListener("online", notify); window.removeEventListener("offline", notify) }
+}
+const readOnline = () => navigator.onLine
+const serverOnline = () => true
+
 interface FileUploadFieldProps {
   formId: string
   question: Question
-  field: any
+  field: ControllerRenderProps<Answers>
 }
 
 function FileUploadField({ formId, question, field }: FileUploadFieldProps) {
@@ -51,7 +62,7 @@ function FileUploadField({ formId, question, field }: FileUploadFieldProps) {
   const [fileDetails, setFileDetails] = React.useState<{ name: string; size: number } | null>(null)
   const fileInputRef = React.useRef<HTMLInputElement>(null)
 
-  const allowedTypes: string[] = question.settings?.allowedTypes || ["image/*", "application/pdf", ".doc/.docx"]
+  const allowedTypes = React.useMemo(() => question.settings?.allowedTypes || ["image/*", "application/pdf", ".doc/.docx"], [question.settings?.allowedTypes])
   const maxSizeMB: number = question.settings?.maxSizeMB ?? 5
 
   const acceptString = React.useMemo(() => {
@@ -102,12 +113,12 @@ function FileUploadField({ formId, question, field }: FileUploadFieldProps) {
     try {
       const timestamp = Date.now()
       const sanitizedName = file.name.replace(/[^a-zA-Z0-9.-]/g, "_")
-      const storagePath = `${formId}/${timestamp}-${sanitizedName}`
+      const storagePath = `${formId}/${timestamp}-${crypto.randomUUID()}-${sanitizedName}`
 
       const supabase = createClient()
       const { error: uploadErr } = await supabase.storage
         .from("response-files")
-        .upload(storagePath, file, { cacheControl: "3600", upsert: true })
+        .upload(storagePath, file, { cacheControl: "3600", upsert: false })
 
       if (uploadErr) {
         throw new Error(uploadErr.message || "Upload failed")
@@ -115,8 +126,9 @@ function FileUploadField({ formId, question, field }: FileUploadFieldProps) {
 
       setFileDetails({ name: file.name, size: file.size })
       field.onChange(storagePath)
-    } catch (error: any) {
-      console.error("Storage upload error:", error)
+    } catch (caughtError) {
+    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+      console.error("Storage upload error:")
       setUploadError(error.message || "Failed to upload file. Please try again.")
     } finally {
       setIsUploading(false)
@@ -161,7 +173,7 @@ function FileUploadField({ formId, question, field }: FileUploadFieldProps) {
     }
   }
 
-  const storedPath = field.value
+  const storedPath = typeof field.value === "string" ? field.value : ""
   const hasFile = Boolean(storedPath)
 
   if (hasFile) {
@@ -249,7 +261,7 @@ export interface Question {
   required: boolean
   position: number
   options?: string[]
-  settings?: any
+  settings?: QuestionSettings
   rules?: QuestionRule[]
 }
 
@@ -259,231 +271,20 @@ interface PublicFormFillProps {
     title: string
     description?: string
     slug: string
-    settings?: Record<string, any>
+    settings?: FormSettings
   }
   questions: Question[]
   initialResponseCount?: number
 }
 
-/**
- * Evaluates conditional logic rules for a question against current form answers.
- *
- * Rule Precedence Strategy:
- * 1. If a question has NO rules, it is visible by default (returns true).
- * 2. If a question HAS rules, it starts hidden by default unless evaluated:
- *    - If ANY matching rule has action === 'hide', the question is HIDDEN (returns false) — 'hide' rules override.
- *    - Otherwise, if there is at least one 'show' rule and any 'show' rule condition matches, the question is VISIBLE (returns true).
- *    - If there are ONLY 'hide' rules and none matched, the question is VISIBLE (returns true).
- *    - If there are 'show' rules and none matched, the question is HIDDEN (returns false).
- */
-export function evaluateRules(question: Question, answers: Record<string, any>): boolean {
-  if (!question.rules || question.rules.length === 0) {
-    return true
-  }
-
-  let hasHideMatch = false
-  let hasShowRule = false
-  let hasShowMatch = false
-
-  for (const rule of question.rules) {
-    const answerVal = answers[rule.ifQuestionId]
-    let isMatch = false
-
-    if (answerVal !== undefined && answerVal !== null) {
-      if (Array.isArray(answerVal)) {
-        if (rule.operator === "equals") {
-          isMatch = answerVal.includes(rule.value)
-        } else if (rule.operator === "not_equals") {
-          isMatch = !answerVal.includes(rule.value)
-        } else if (rule.operator === "contains") {
-          const target = (rule.value || "").toLowerCase()
-          isMatch = answerVal.some((item) => String(item).toLowerCase().includes(target))
-        }
-      } else {
-        const strVal = String(answerVal).trim()
-        const target = (rule.value || "").trim()
-
-        if (rule.operator === "equals") {
-          isMatch = strVal === target
-        } else if (rule.operator === "not_equals") {
-          isMatch = strVal !== target
-        } else if (rule.operator === "contains") {
-          isMatch = strVal.toLowerCase().includes(target.toLowerCase())
-        }
-      }
-    } else {
-      if (rule.operator === "not_equals" && rule.value) {
-        isMatch = true
-      }
-    }
-
-    if (rule.action === "hide") {
-      if (isMatch) {
-        hasHideMatch = true
-      }
-    } else if (rule.action === "show") {
-      hasShowRule = true
-      if (isMatch) {
-        hasShowMatch = true
-      }
-    }
-  }
-
-  if (hasHideMatch) {
-    return false
-  }
-
-  if (hasShowRule) {
-    return hasShowMatch
-  }
-
-  return true
-}
-
-export interface FormSection {
-  header?: Question
-  questions: Question[]
-}
-
-export function parseSections(questions: Question[]): FormSection[] {
-  const sections: FormSection[] = []
-  let currentSection: FormSection = { questions: [] }
-
-  for (const q of questions) {
-    if (q.type === "section_break") {
-      if (currentSection.header || currentSection.questions.length > 0) {
-        sections.push(currentSection)
-      }
-      currentSection = { header: q, questions: [] }
-    } else {
-      currentSection.questions.push(q)
-    }
-  }
-
-  if (currentSection.header || currentSection.questions.length > 0 || sections.length === 0) {
-    sections.push(currentSection)
-  }
-
-  return sections
-}
-
-export function validateQuestion(question: Question, answers: Record<string, any>): string | null {
-  if (question.type === "section_break" || !evaluateRules(question, answers)) {
-    return null
-  }
-
-  // Non-required questions MUST NEVER fail validation or block navigation/submission
-  if (!question.required) {
-    return null
-  }
-
-  const value = answers[question.id]
-
-  switch (question.type) {
-    case "short_text":
-    case "long_text": {
-      const strVal = typeof value === "string" ? value.trim() : ""
-      const rawLen = typeof value === "string" ? value.length : 0
-
-      if (!strVal) {
-        return "This question is required"
-      }
-
-      const minChars = question.settings?.minChars ?? question.settings?.min_chars
-      if (minChars && typeof minChars === "number" && minChars > 0 && rawLen < minChars) {
-        return `Minimum ${minChars} characters required`
-      }
-
-      const maxChars =
-        question.settings?.maxChars ??
-        question.settings?.maxCharacterCount ??
-        question.settings?.max_chars
-      if (maxChars && typeof maxChars === "number" && maxChars > 0 && rawLen > maxChars) {
-        return `Maximum ${maxChars} characters allowed`
-      }
-
-      return null
-    }
-
-    case "multiple_choice":
-    case "dropdown": {
-      const strVal = typeof value === "string" ? value.trim() : ""
-      if (!strVal) {
-        return "Please select an option"
-      }
-      return null
-    }
-
-    case "checkbox": {
-      const arr = Array.isArray(value) ? value : []
-      const min = question.settings?.minSelect
-      const max = question.settings?.maxSelect
-
-      const requiredMin = min && typeof min === "number" && min > 0 ? min : 1
-      if (arr.length < requiredMin) {
-        return requiredMin === 1
-          ? "Please select at least 1 option"
-          : `Please select at least ${requiredMin} options`
-      }
-
-      if (max && typeof max === "number" && max > 0 && arr.length > max) {
-        return `Please select at most ${max} options`
-      }
-
-      return null
-    }
-
-    case "file_upload": {
-      if (!value || typeof value !== "string" || !value.trim()) {
-        return "This question is required"
-      }
-      return null
-    }
-
-    case "phone": {
-      const strVal = typeof value === "string" ? value.trim() : ""
-      if (!strVal) {
-        return "This question is required"
-      }
-      const digitsOnly = strVal.replace(/\D/g, "")
-      const last10 = digitsOnly.length > 10 ? digitsOnly.slice(-10) : digitsOnly
-      if (question.settings?.strictIndianPhone !== false) {
-        if (!/^[6-9]\d{9}$/.test(last10)) {
-          return "Please enter a valid 10-digit Indian phone number (e.g. 9876543210)"
-        }
-      }
-      return null
-    }
-
-    case "signature": {
-      if (!value || typeof value !== "string" || !value.trim()) {
-        return "Signature is required"
-      }
-      return null
-    }
-
-    case "slot_booking": {
-      if (!value || typeof value !== "string" || !value.trim()) {
-        return "Please select an appointment date and slot"
-      }
-      return null
-    }
-
-    default: {
-
-      if (!value || (typeof value === "string" && !value.trim())) {
-        return "This question is required"
-      }
-      return null
-    }
-  }
-}
+export { evaluateRules, parseSections, validateQuestion } from "@/lib/form-validation"
 
 export function PublicFormFill({ form, questions, initialResponseCount = 0 }: PublicFormFillProps) {
   const [submitted, setSubmitted] = React.useState(false)
   const [submitError, setSubmitError] = React.useState<string | null>(null)
   const [currentSectionIndex, setCurrentSectionIndex] = React.useState(0)
   const [submissionsCount, setSubmissionsCount] = React.useState(0)
+  const submissionAttempt = React.useRef<{ key: string; payload: string } | null>(null)
 
   // Email Verification Mode
   const verificationMode: "none" | "login" | "otp" =
@@ -510,23 +311,17 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
   const [otpSuccessMsg, setOtpSuccessMsg] = React.useState<string | null>(null)
 
   // Submissions result & offline state
-  const [submissionResult, setSubmissionResult] = React.useState<any>(null)
+  const [submissionResult, setSubmissionResult] = React.useState<SubmissionResult | null>(null)
   const [wasOfflineSubmission, setWasOfflineSubmission] = React.useState(false)
-  const [conversationalMode, setConversationalMode] = React.useState(
-    Boolean(form.settings?.conversational_mode)
-  )
+  const conversationalMode = Boolean(form.settings?.conversational_mode)
   const [conversationalIndex, setConversationalIndex] = React.useState(0)
-  const [isOnline, setIsOnline] = React.useState(true)
+  const isOnline = React.useSyncExternalStore(subscribeOnline, readOnline, serverOnline)
 
   const { language, setLanguage } = useLanguage()
 
   // Offline queue auto-sync listener
   React.useEffect(() => {
-    if (typeof navigator !== "undefined") {
-      setIsOnline(navigator.onLine)
-    }
     const handleOnline = async () => {
-      setIsOnline(true)
       try {
         const queueRaw = localStorage.getItem("formsetu_offline_queue")
         if (!queueRaw) return
@@ -551,18 +346,15 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
             localStorage.removeItem("formsetu_offline_queue")
           }
         }
-      } catch (e) {
-        console.warn("Offline sync error:", e)
+      } catch  {
+        console.warn("Offline sync error:")
       }
     }
 
-    const handleOffline = () => setIsOnline(false)
-
     window.addEventListener("online", handleOnline)
-    window.addEventListener("offline", handleOffline)
+    if (navigator.onLine) void handleOnline()
     return () => {
       window.removeEventListener("online", handleOnline)
-      window.removeEventListener("offline", handleOffline)
     }
   }, [])
 
@@ -593,8 +385,8 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
         } else {
           setUserEmail(null)
         }
-      } catch (err) {
-        console.error("Error fetching session user:", err)
+      } catch  {
+        console.error("Error fetching session user:")
         setUserEmail(null)
       } finally {
         setIsCheckingAuth(false)
@@ -630,7 +422,8 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
       }
       setIsOtpSent(true)
       setOtpSuccessMsg(`Verification code sent to ${cleanEmail}`)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setOtpError(err.message || "Failed to send verification code")
     } finally {
       setIsOtpSending(false)
@@ -660,7 +453,8 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
       setIsOtpVerified(true)
       setOtpVerifiedEmail(cleanEmail)
       setRespondentEmail(cleanEmail)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setOtpError(err.message || "Invalid or expired code")
     } finally {
       setIsOtpVerifying(false)
@@ -685,22 +479,22 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
     control,
     handleSubmit,
     setValue,
-    watch,
+    getValues,
     reset,
     setError,
     clearErrors,
     formState: { errors, isSubmitting },
-  } = useForm<Record<string, any>>({
+  } = useForm<Answers>({
     mode: "onChange",
     defaultValues: questions.reduce((acc, q) => {
       if (q.type !== "section_break") {
         acc[q.id] = q.type === "checkbox" ? [] : ""
       }
       return acc
-    }, {} as Record<string, any>),
+    }, {} as Answers),
   })
 
-  const answers = watch()
+  const answers = useWatch({ control })
 
   const activeQuestions = React.useMemo(() => {
     return questions.filter((q) => q.type !== "section_break" && evaluateRules(q, answers))
@@ -725,7 +519,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
       e.stopPropagation()
     }
 
-    const currentAnswers = watch()
+    const currentAnswers = getValues()
     let hasSectionError = false
 
     if (safeSectionIndex === 0 && form.settings?.collect_email) {
@@ -800,7 +594,8 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
         throw new Error(data.error || "Incorrect password")
       }
       setIsPasswordVerified(true)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setPasswordError(err.message || "Incorrect password")
     } finally {
       setIsVerifyingPassword(false)
@@ -949,7 +744,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
     )
   }
 
-  const onSubmit = async (data: Record<string, any>) => {
+  const onSubmit = async (data: Answers) => {
     if (!conversationalMode && safeSectionIndex < totalSections - 1) {
       return
     }
@@ -997,14 +792,14 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
     }
 
     // Filter out answers for hidden questions or section_break items
-    const visibleAnswers: Record<string, any> = {}
+    const visibleAnswers: Answers = {}
     questions.forEach((q) => {
       if (q.type !== "section_break" && evaluateRules(q, data)) {
         visibleAnswers[q.id] = data[q.id]
       }
     })
 
-    const payload: Record<string, any> = { answers: visibleAnswers }
+    const payload: { answers: Answers; respondent_email?: string; idempotency_key?: string } = { answers: visibleAnswers }
     if (verificationMode === "login" && userEmail) {
       payload.respondent_email = userEmail
     } else if (verificationMode === "otp" && otpVerifiedEmail) {
@@ -1013,7 +808,11 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
       payload.respondent_email = respondentEmail.trim()
     }
 
-    console.log("SUBMITTING FORM ANSWERS:", payload)
+    const serializedPayload = JSON.stringify(payload)
+    if (submissionAttempt.current?.payload !== serializedPayload) {
+      submissionAttempt.current = { key: crypto.randomUUID(), payload: serializedPayload }
+    }
+    payload.idempotency_key = submissionAttempt.current.key
     setSubmitError(null)
 
     if (typeof navigator !== "undefined" && !navigator.onLine) {
@@ -1026,22 +825,19 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
         setSubmissionsCount((prev) => prev + 1)
         setSubmitted(true)
         return
-      } catch (e) {
-        console.error("Local queue storage error:", e)
+      } catch  {
+        console.error("Local queue storage error:")
       }
     }
 
     try {
-      console.log("POSTing payload to:", `/api/forms/${form.slug || form.id}/submit`, payload)
       const res = await fetch(`/api/forms/${form.slug || form.id}/submit`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       })
 
-      console.log("RESPONSE STATUS:", res.status)
       const resData = await res.json().catch(() => ({}))
-      console.log("RESPONSE BODY:", resData)
 
       if (!res.ok) {
         throw new Error(resData.error || "Failed to submit response")
@@ -1051,7 +847,8 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
       setWasOfflineSubmission(false)
       setSubmissionsCount((prev) => prev + 1)
       setSubmitted(true)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         try {
           const queueRaw = localStorage.getItem("formsetu_offline_queue")
@@ -1064,13 +861,12 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
           return
         } catch {}
       }
-      console.error("Submission error:", err)
+      console.error("Submission error:")
       setSubmitError(err.message || "Something went wrong. Please try again.")
     }
   }
 
-  const onError = (formErrors: any) => {
-    console.log("FORM VALIDATION FAILED ON SUBMIT. ERRORS:", formErrors)
+  const onError = (formErrors: FieldErrors<Answers>) => {
     const firstErrorQuestionId = Object.keys(formErrors)[0]
     if (firstErrorQuestionId) {
       const errorSectionIdx = sections.findIndex((sec) =>
@@ -1093,7 +889,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
           acc[q.id] = q.type === "checkbox" ? [] : ""
         }
         return acc
-      }, {} as Record<string, any>)
+      }, {} as Answers)
     )
 
     // 2. Reset multi-step navigation
@@ -1236,13 +1032,13 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
             )}
           </div>
           <div className="flex items-center gap-2">
-            <Select value={language} onValueChange={(val: any) => setLanguage(val)}>
-              <SelectTrigger className="h-8 text-xs bg-card border-border w-[140px] gap-1.5 shadow-sm">
+            <Select value={language} onValueChange={(val) => setLanguage(val as typeof language)}>
+              <SelectTrigger aria-label="Form language" className="h-8 text-xs bg-card border-border w-[140px] gap-1.5 shadow-sm">
                 <Globe className="w-3.5 h-3.5 text-muted-foreground" />
                 <SelectValue placeholder="Language" />
               </SelectTrigger>
               <SelectContent>
-                {SUPPORTED_LANGUAGES.map((lang: any) => (
+                {SUPPORTED_LANGUAGES.map((lang) => (
                   <SelectItem key={lang.code} value={lang.code} className="text-xs">
                     {lang.nativeName} ({lang.name})
                   </SelectItem>
@@ -1692,7 +1488,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
                       case "multiple_choice":
                         return (
                           <RadioGroup
-                            value={field.value || ""}
+                            value={typeof field.value === "string" ? field.value : ""}
                             onValueChange={field.onChange}
                             className="space-y-2"
                           >
@@ -1782,7 +1578,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
                       case "dropdown":
                         return (
                           <Select
-                            value={field.value || ""}
+                            value={typeof field.value === "string" ? field.value : ""}
                             onValueChange={field.onChange}
                           >
                             <SelectTrigger className="w-full">
@@ -1810,7 +1606,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
                       case "signature":
                         return (
                           <SignatureCanvas
-                            value={field.value}
+                            value={typeof field.value === "string" ? field.value : undefined}
                             onChange={field.onChange}
                           />
                         )
@@ -1827,7 +1623,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
                                 type="tel"
                                 maxLength={10}
                                 placeholder="9876543210"
-                                value={field.value || ""}
+                                value={typeof field.value === "string" ? field.value : ""}
                                 onChange={(e) => {
                                   const digits = e.target.value.replace(/\D/g, "").slice(0, 10)
                                   field.onChange(digits)
@@ -1847,7 +1643,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
                             formId={form.id}
                             questionId={question.id}
                             settings={question.settings}
-                            value={field.value}
+                            value={typeof field.value === "string" || (field.value && typeof field.value === "object" && !Array.isArray(field.value)) ? field.value : undefined}
                             onChange={field.onChange}
                           />
                         )
@@ -1857,7 +1653,7 @@ export function PublicFormFill({ form, questions, initialResponseCount = 0 }: Pu
                         return (
                           <Input
                             {...field}
-                            value={field.value || ""}
+                            value={typeof field.value === "string" ? field.value : ""}
                             placeholder="Your answer"
                           />
                         )

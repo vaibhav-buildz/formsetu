@@ -23,7 +23,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form"
-import { Input } from "@/components/ui/input"
+
 import { PasswordInput } from "@/components/ui/password-input"
 import { Loader2 } from "lucide-react"
 
@@ -62,7 +62,8 @@ export default function ResetPasswordPage() {
         router.push("/dashboard")
         router.refresh()
       }, 2000)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setError(err?.message || "An unexpected error occurred.")
     } finally {
       setLoading(false)
@@ -85,7 +86,7 @@ export default function ResetPasswordPage() {
             </div>
           ) : (
             <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <form method="post" action="/reset-password" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                 <FormField
                   control={form.control}
                   name="password"

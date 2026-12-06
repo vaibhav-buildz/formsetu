@@ -84,8 +84,9 @@ export async function POST(req: Request) {
   try {
     const body = await req.json().catch(() => ({}))
     return await handleSignedUrlRequest(body.path)
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  } catch  {
+    
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }
 
@@ -94,7 +95,8 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url)
     const path = searchParams.get("path") || ""
     return await handleSignedUrlRequest(path)
-  } catch (error: any) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  } catch  {
+    
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }

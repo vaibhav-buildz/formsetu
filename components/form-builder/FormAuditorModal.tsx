@@ -1,5 +1,6 @@
 "use client"
 
+import type { Question } from "./QuestionCard"
 import React, { useState } from "react"
 import { Sparkles, AlertTriangle, CheckCircle, AlertCircle, ArrowRight, Loader2 } from "lucide-react"
 import {
@@ -15,7 +16,7 @@ interface FormAuditorModalProps {
   onOpenChange: (open: boolean) => void
   formTitle: string
   formDescription: string
-  questions: any[]
+  questions: Question[]
   onSelectQuestion?: (questionId: string) => void
 }
 
@@ -27,46 +28,27 @@ export function FormAuditorModal({
   questions,
   onSelectQuestion,
 }: FormAuditorModalProps) {
-  const [loading, setLoading] = useState(false)
-  const [result, setResult] = useState<FormAuditResult | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  const runAudit = async () => {
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await fetch("/api/ai/audit", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          formTitle,
-          formDescription,
-          questions: questions.map((q) => ({
-            id: q.id,
-            title: q.title,
-            type: q.type,
-            required: q.required,
-            options: q.options,
-          })),
-        }),
-      })
-      if (!res.ok) {
-        throw new Error("Audit service failed to respond")
-      }
-      const data = await res.json()
-      setResult(data)
-    } catch (err: any) {
-      setError(err?.message || "Failed to audit form.")
-    } finally {
-      setLoading(false)
-    }
-  }
+  const [attempt, setAttempt] = useState(0)
+  const payload = React.useMemo(() => JSON.stringify({ formTitle, formDescription, questions: questions.map(q => ({ id: q.id, title: q.title, type: q.type, required: q.required, options: q.options })) }), [formTitle, formDescription, questions])
+  const requestKey = attempt + ":" + payload
+  const [completed, setCompleted] = useState<{ key: string; result?: FormAuditResult; error?: string } | null>(null)
+  const loading = open && completed?.key !== requestKey
+  const result = completed?.key === requestKey ? completed.result ?? null : null
+  const error = completed?.key === requestKey ? completed.error ?? null : null
+  const runAudit = () => setAttempt(value => value + 1)
 
   React.useEffect(() => {
-    if (open && !result && !loading) {
-      runAudit()
-    }
-  }, [open])
+    if (!open || completed?.key === requestKey) return
+    const abort = new AbortController()
+    fetch("/api/ai/audit", { method: "POST", headers: { "Content-Type": "application/json" }, body: payload, signal: abort.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error("Audit service failed to respond")
+        return response.json()
+      })
+      .then(data => { if (!abort.signal.aborted) setCompleted({ key: requestKey, result: data }) })
+      .catch(() => { if (!abort.signal.aborted) setCompleted({ key: requestKey, error: "Failed to audit form." }) })
+    return () => abort.abort()
+  }, [open, requestKey, payload, completed?.key])
 
   const getScoreColor = (score: number) => {
     if (score >= 80) return "text-emerald-600 dark:text-emerald-400 border-emerald-200 bg-emerald-50 dark:bg-emerald-950/40"

@@ -2,11 +2,22 @@
   "name": "formsetu",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit --incremental false",
+    "test:unit": "node scripts/run-unit-tests.mjs",
+    "test:db": "node scripts/test-supabase-integration.mjs",
+    "test:e2e:real": "node scripts/test-real-app.mjs",
+    "test:e2e:fixture": "node scripts/test-isolated-audit.mjs coverage/formsetu-audit/regression-final",
+    "test:startup": "node scripts/verify-production-start.mjs",
+    "verify": "node scripts/verify-local.mjs",
+    "check:services": "node scripts/check-connected-services.mjs",
+    "test:live:ai": "node scripts/test-live-ai.mjs",
+    "test:live:delivery": "node scripts/test-live-delivery.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.122.0",
@@ -39,7 +50,7 @@
     "jspdf": "^4.2.1",
     "lucide-react": "^1.28.0",
     "nanoid": "^6.0.1",
-    "next": "16.3.0",
+    "next": "^16.5.0",
     "papaparse": "^5.7.0",
     "qrcode.react": "^4.2.0",
     "react": "19.2.8",
@@ -49,7 +60,7 @@
     "recharts": "^3.10.1",
     "resend": "^6.20.0",
     "tailwind-merge": "^3.6.0",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
@@ -57,9 +68,12 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.3.0",
+    "eslint-config-next": "^16.5.0",
     "playwright": "^1.62.1",
     "tailwindcss": "^4",
     "typescript": "^5"
+  },
+  "engines": {
+    "node": "24.x"
   }
 }

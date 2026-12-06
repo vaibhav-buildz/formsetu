@@ -50,55 +50,16 @@ export async function POST(req: Request) {
     const generated = await generateFormWithAI(description)
 
     const slug = nanoid(10)
-    const { data: newForm, error: formError } = await supabase
-      .from("forms")
-      .insert([
-        {
-          title: generated.formTitle || "Untitled Form",
-          slug,
-          status: "draft",
-          user_id: user.id,
-        },
-      ])
-      .select()
-      .single()
-
-    if (formError || !newForm) {
-      console.error("Error creating form in DB:", formError)
-      return NextResponse.json(
-        { error: "AI generation failed, please try again" },
-        { status: 500 }
-      )
-    }
-
-    if (generated.questions && generated.questions.length > 0) {
-      const questionsToInsert = generated.questions.map((q, index) => ({
-        form_id: newForm.id,
-        type: q.type,
-        title: q.title,
-        description: q.description || "",
-        required: Boolean(q.required),
-        position: index,
-        options: Array.isArray(q.options) ? q.options : [],
-        settings: q.settings || {},
-      }))
-
-      const { error: questionsError } = await supabase
-        .from("questions")
-        .insert(questionsToInsert)
-
-      if (questionsError) {
-        console.error("Error inserting generated questions:", questionsError)
-        return NextResponse.json(
-          { error: "AI generation failed, please try again" },
-          { status: 500 }
-        )
-      }
-    }
+    const { data: newForm, error: formError } = await supabase.rpc("formsetu_create_form", {
+      p_form: { title: generated.formTitle || "Untitled Form", slug, status: "draft", user_id: user.id },
+      p_questions: generated.questions,
+    })
+    if (formError || !newForm) return NextResponse.json({ error: "Unable to create generated form" }, { status: 503 })
 
     return NextResponse.json({ formId: newForm.id })
-  } catch (error: any) {
-    console.error("AI form generation route error:", error)
+  } catch (caughtError) {
+    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    console.error("Request operation failed")
     if (error?.message === "AI_QUOTA_EXCEEDED") {
       return NextResponse.json(
         { error: "AI generation limit reached for today. Please try again later or contact support." },

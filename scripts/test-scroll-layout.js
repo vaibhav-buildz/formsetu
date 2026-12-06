@@ -1,21 +1,15 @@
+import { fileURLToPath } from "node:url"
 /**
  * Playwright test: verify dashboard pages scroll fully without clipping.
  * Run with: node scripts/test-scroll-layout.js
  */
-const { chromium } = require("playwright");
-const fs = require("fs");
-const path = require("path");
+import { chromium } from "playwright"
+import fs from "fs"
+import path from "path"
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 const BASE = "http://localhost:3000";
 const SCREENSHOT_DIR = path.join(__dirname, "..", "e2e-screenshots");
-
-// Read credentials from .env.local
-const envContent = fs.readFileSync(
-  path.join(__dirname, "..", ".env.local"),
-  "utf-8"
-);
-const supabaseUrl = envContent.match(/NEXT_PUBLIC_SUPABASE_URL=(.*)/)?.[1]?.trim();
-const supabaseKey = envContent.match(/NEXT_PUBLIC_SUPABASE_ANON_KEY=(.*)/)?.[1]?.trim();
 
 if (!fs.existsSync(SCREENSHOT_DIR)) {
   fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });

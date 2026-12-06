@@ -1,6 +1,6 @@
 "use client"
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from "react"
+import React, { createContext, useContext, useSyncExternalStore, useEffect, ReactNode } from "react"
 
 export type Language = "en" | "hi"
 
@@ -158,30 +158,31 @@ const I18nContext = createContext<I18nContextType>({
   t: (key) => translations.en[key] || key,
 })
 
+let memoryLanguage: Language | null = null
+function readLanguage(): Language {
+  try {
+    const stored = localStorage.getItem("formsetu_lang")
+    if (stored === "en" || stored === "hi") return stored
+  } catch {}
+  return memoryLanguage ?? (navigator.language.toLowerCase().startsWith("hi") ? "hi" : "en")
+}
+function subscribeLanguage(notify: () => void) {
+  window.addEventListener("storage", notify)
+  window.addEventListener("formsetu-language", notify)
+  return () => {
+    window.removeEventListener("storage", notify)
+    window.removeEventListener("formsetu-language", notify)
+  }
+}
+const serverLanguage = (): Language => "en"
+
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguageState] = useState<Language>("en")
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("formsetu_lang") as Language
-      if (saved === "en" || saved === "hi") {
-        setLanguageState(saved)
-        return
-      }
-      const navLang = navigator.language?.toLowerCase() || ""
-      if (navLang.startsWith("hi")) {
-        setLanguageState("hi")
-      }
-    } catch {
-      // Fallback
-    }
-  }, [])
-
+  const language = useSyncExternalStore(subscribeLanguage, readLanguage, serverLanguage)
+  useEffect(() => { document.documentElement.lang = language }, [language])
   const setLanguage = (lang: Language) => {
-    setLanguageState(lang)
-    try {
-      localStorage.setItem("formsetu_lang", lang)
-    } catch {}
+    memoryLanguage = lang
+    try { localStorage.setItem("formsetu_lang", lang) } catch {}
+    window.dispatchEvent(new Event("formsetu-language"))
   }
 
   const t = (key: TranslationKey, fallback?: string): string => {

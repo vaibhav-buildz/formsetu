@@ -1,5 +1,9 @@
 "use client"
 
+import { csvCell } from "@/lib/csv"
+
+import type { ResponseMetadata } from "@/types/forms"
+import type { ResponseSummaryResult } from "@/lib/ai"
 import * as React from "react"
 import Link from "next/link"
 import { Card } from "@/components/ui/card"
@@ -40,12 +44,12 @@ interface Question {
 
 interface FormResponse {
   id: string
-  answers: Record<string, any>
+  answers: Record<string, unknown>
   respondent_email?: string | null
   verification_method?: "login" | "otp" | string | null
   submitted_at?: string
   created_at?: string
-  metadata?: Record<string, any>
+  metadata?: ResponseMetadata
 }
 
 interface ResponsesViewProps {
@@ -110,8 +114,9 @@ function FileDownloadLink({ path }: { path: string }) {
       } else {
         setDownloadErr(data.error || "Failed to download")
       }
-    } catch (err: any) {
-      console.error("Error fetching signed URL:", err)
+    } catch  {
+
+      console.error("Error fetching signed URL:")
       setDownloadErr("Failed to download")
     } finally {
       setLoading(false)
@@ -143,11 +148,11 @@ function FileDownloadLink({ path }: { path: string }) {
 
 export function ResponsesView({ form, questions, responses }: ResponsesViewProps) {
   const [spamFilter, setSpamFilter] = React.useState<"all" | "flagged">("all")
-  const [aiSummary, setAiSummary] = React.useState<any | null>(null)
+  const [aiSummary, setAiSummary] = React.useState<ResponseSummaryResult | null>(null)
   const [summarizing, setSummarizing] = React.useState(false)
   const [summaryError, setSummaryError] = React.useState<string | null>(null)
 
-  const [heatmap, setHeatmap] = React.useState<any[]>([])
+  const [heatmap, setHeatmap] = React.useState<{ questionId: string; completionRate: number; type: string; title: string; views: number; answers: number; drops: number }[]>([])
   const [heatmapLoading, setHeatmapLoading] = React.useState(false)
 
   const printableQuestions = React.useMemo(
@@ -192,7 +197,8 @@ export function ResponsesView({ form, questions, responses }: ResponsesViewProps
         throw new Error(data.error || "Failed to generate AI summary")
       }
       setAiSummary(data.summary)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setSummaryError(err?.message || "Failed to fetch AI summary")
     } finally {
       setSummarizing(false)
@@ -207,8 +213,8 @@ export function ResponsesView({ form, questions, responses }: ResponsesViewProps
       if (res.ok && Array.isArray(data.heatmap)) {
         setHeatmap(data.heatmap)
       }
-    } catch (err) {
-      console.warn("Error fetching drop-off heatmap:", err)
+    } catch  {
+      console.warn("Error fetching drop-off heatmap:")
     } finally {
       setHeatmapLoading(false)
     }
@@ -218,39 +224,21 @@ export function ResponsesView({ form, questions, responses }: ResponsesViewProps
     if (!responses || responses.length === 0) return
 
     const headers = [
-      "Submitted At",
-      ...(hasRespondentEmail ? ["Respondent Email"] : []),
-      ...(hasVerificationMethod ? ["Verification Method"] : []),
-      "Spam Score",
-      "Is Flagged",
-      ...printableQuestions.map(
-        (q) => `"${(q.title || "Untitled Question").replace(/"/g, '""')}"`
-      ),
-    ]
-
-    const rows = responses.map((resp) => {
-      const dateStr = resp.submitted_at || resp.created_at
-      const submittedAt = dateStr ? new Date(dateStr).toLocaleString("en-IN") : "-"
-      const emailCol = hasRespondentEmail
-        ? [`"${(resp.respondent_email || "").replace(/"/g, '""')}"`]
-        : []
-      const verifCol = hasVerificationMethod
-        ? [`"${(resp.verification_method || "").replace(/"/g, '""')}"`]
-        : []
-      const spamScore = resp.metadata?.spamScore ?? "-"
-      const isFlagged = resp.metadata?.isFlaggedSpam ? "Yes" : "No"
-
-      const answers = printableQuestions.map((q) => {
-        const val = resp.answers?.[q.id]
-        let formatted = ""
-        if (Array.isArray(val)) {
-          formatted = val.join(", ")
-        } else if (val !== undefined && val !== null) {
-          formatted = String(val)
-        }
-        return `"${formatted.replace(/"/g, '""')}"`
+      "Submitted At", ...(hasRespondentEmail ? ["Respondent Email"] : []),
+      ...(hasVerificationMethod ? ["Verification Method"] : []), "Spam Score", "Is Flagged",
+      ...printableQuestions.map(q => q.title || "Untitled Question"),
+    ].map(csvCell)
+    const rows = responses.map(resp => {
+      const date = resp.submitted_at || resp.created_at
+      const answers = printableQuestions.map(q => {
+        const value = resp.answers?.[q.id]
+        return Array.isArray(value) ? value.join(", ") : value ?? ""
       })
-      return [`"${submittedAt}"`, ...emailCol, ...verifCol, spamScore, isFlagged, ...answers].join(",")
+      return [date ? new Date(date).toLocaleString("en-IN") : "-",
+        ...(hasRespondentEmail ? [resp.respondent_email || ""] : []),
+        ...(hasVerificationMethod ? [resp.verification_method || ""] : []),
+        resp.metadata?.spamScore ?? "-", resp.metadata?.isFlaggedSpam ? "Yes" : "No", ...answers,
+      ].map(csvCell).join(",")
     })
 
     const csvContent = [headers.join(","), ...rows].join("\n")
@@ -686,7 +674,7 @@ export function ResponsesView({ form, questions, responses }: ResponsesViewProps
                         totalAnswersCount++
                       })
                     } else if (val) {
-                      counts[val] = (counts[val] || 0) + 1
+                      counts[String(val)] = (counts[String(val)] || 0) + 1
                       totalAnswersCount++
                     }
                   })
@@ -748,7 +736,7 @@ export function ResponsesView({ form, questions, responses }: ResponsesViewProps
                 if (q.type === "file_upload") {
                   const fileResponses = responses
                     .map((r) => r.answers?.[q.id])
-                    .filter((v) => typeof v === "string" && v.trim() !== "")
+                    .filter((v): v is string => typeof v === "string" && v.trim() !== "")
 
                   return (
                     <Card
