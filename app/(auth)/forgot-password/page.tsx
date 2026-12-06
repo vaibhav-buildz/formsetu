@@ -29,7 +29,7 @@ import { Loader2 } from "lucide-react"
 
 export default function ForgotPasswordPage() {
   const supabase = createClient()
-  const [successMessage, setSuccessMessage] = React.useState<string | null>(null)
+  const [requestFinished, setRequestFinished] = React.useState(false)
   const [loading, setLoading] = React.useState(false)
 
   const form = useForm<ForgotPasswordInput>({
@@ -41,16 +41,16 @@ export default function ForgotPasswordPage() {
 
   async function onSubmit(data: ForgotPasswordInput) {
     setLoading(true)
-    setSuccessMessage(null)
+    setRequestFinished(false)
 
     try {
       await supabase.auth.resetPasswordForEmail(data.email, {
         redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
       })
-    } catch  {
-      console.error("Reset password error:")
+    } catch {
+      // Keep the response the same regardless of account or delivery status.
     } finally {
-      setSuccessMessage("If an account exists with this email, a reset link has been sent.")
+      setRequestFinished(true)
       setLoading(false)
     }
   }
@@ -65,9 +65,12 @@ export default function ForgotPasswordPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {successMessage ? (
-            <div className="rounded-md bg-muted p-4 text-sm font-medium text-foreground">
-              {successMessage}
+          {requestFinished ? (
+            <div role="status" className="rounded-md bg-muted p-4 text-sm font-medium text-foreground">
+              If this address has an account and email delivery is available, you’ll receive a reset link. Check your inbox and spam folder. If nothing arrives, try again later.
+              <Button type="button" variant="link" className="block px-0" onClick={() => setRequestFinished(false)}>
+                Try another request
+              </Button>
             </div>
           ) : (
             <Form {...form}>

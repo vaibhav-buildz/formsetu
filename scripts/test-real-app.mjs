@@ -619,7 +619,7 @@ try {
         await target.goto(base + '/forgot-password', { waitUntil: 'networkidle' })
         await target.getByLabel('Email', { exact: true }).fill(identity.email)
         await target.getByRole('button', { name: 'Send reset link', exact: true }).click()
-        await target.getByText('If an account exists with this email, a reset link has been sent.', { exact: true }).waitFor()
+        await target.getByText('If this address has an account and email delivery is available, you’ll receive a reset link.', { exact: false }).waitFor()
         await target.goto(await localMailLink(identity.email, 'reset'))
         await target.waitForURL('**/reset-password', { timeout: 15000 })
         await target.waitForLoadState('networkidle')
