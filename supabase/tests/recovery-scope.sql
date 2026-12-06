@@ -9,6 +9,8 @@ select jsonb_build_object(
   'authAccounts', (select count(*) from auth.users),
   'authIdentities', (select count(*) from auth.identities),
   'storageObjects', (select count(*) from storage.objects),
+  'storageReportedBytes', (select coalesce(sum(case when metadata->>'size' ~ '^[0-9]{1,18}$' then (metadata->>'size')::bigint end), 0) from storage.objects),
+  'storageObjectsWithoutValidSize', (select count(*) from storage.objects where (metadata->>'size' ~ '^[0-9]{1,18}$') is not true),
   'responseFileObjects', (select count(*) from storage.objects where bucket_id = 'response-files'),
   'submissionContentPresent', exists(select from public.responses where answers is not null and answers <> '{}'::jsonb),
   'respondentEmailPresent', exists(select from public.responses where nullif(respondent_email, '') is not null),
