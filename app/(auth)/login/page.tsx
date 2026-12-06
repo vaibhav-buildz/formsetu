@@ -95,26 +95,19 @@ function LoginForm() {
     },
   })
 
-  const handleGitHubLogin = async () => {
-    const supabaseClient = createClient()
+  async function handleOAuth(provider: "github" | "google") {
+    setError(null)
     const callbackNext = returnTo !== "/dashboard" ? `?next=${encodeURIComponent(returnTo)}` : ""
-    await supabaseClient.auth.signInWithOAuth({
-      provider: "github",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback${callbackNext}`,
-      },
-    })
-  }
-
-  const handleGoogleLogin = async () => {
-    const supabaseClient = createClient()
-    const callbackNext = returnTo !== "/dashboard" ? `?next=${encodeURIComponent(returnTo)}` : ""
-    await supabaseClient.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback${callbackNext}`,
-      },
-    })
+    const message = "Could not start social sign-in. Try again or use your email."
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo: `${window.location.origin}/auth/callback${callbackNext}` },
+      })
+      if (error) setError(message)
+    } catch {
+      setError(message)
+    }
   }
 
   async function onSubmit(data: LoginInput) {
@@ -159,7 +152,7 @@ function LoginForm() {
               type="button"
               variant="outline"
               className="w-full flex items-center justify-center gap-2"
-              onClick={handleGoogleLogin}
+              onClick={() => handleOAuth("google")}
             >
               <GoogleIcon className="h-4 w-4" />
               Google
@@ -168,7 +161,7 @@ function LoginForm() {
               type="button"
               variant="outline"
               className="w-full flex items-center justify-center gap-2"
-              onClick={handleGitHubLogin}
+              onClick={() => handleOAuth("github")}
             >
               <GithubIcon className="h-4 w-4" />
               GitHub
