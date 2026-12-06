@@ -111,7 +111,7 @@ export async function POST(
     `
 
     const { error: deliveryError } = await resend.emails.send({
-      from: "FormSetu <onboarding@resend.dev>",
+      from: process.env.RESEND_FROM_EMAIL?.trim() || "FormSetu <onboarding@resend.dev>",
       to: [email],
       subject: `Your verification code for "${form.title || "FormSetu"}"`,
       html: htmlBody,

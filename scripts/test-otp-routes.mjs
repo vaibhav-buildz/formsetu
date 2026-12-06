@@ -48,7 +48,7 @@ function loadRoute(name, state) {
   const exports = {}
   vm.runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText, {
     exports, require: id => { assert.ok(id in imports, `Unexpected import ${id}`); return imports[id] },
-    process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'http://fixture.invalid', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'fixture', SUPABASE_SERVICE_ROLE_KEY: 'fixture', RESEND_API_KEY: 'fixture' } },
+    process: { env: { NEXT_PUBLIC_SUPABASE_URL: 'http://fixture.invalid', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'fixture', SUPABASE_SERVICE_ROLE_KEY: 'fixture', RESEND_API_KEY: 'fixture', RESEND_FROM_EMAIL: state.sender } },
     console: { error: (...args) => logs.push(args.join(' ')), log: (...args) => logs.push(args.join(' ')), warn: (...args) => logs.push(args.join(' ')) },
     Response, Date,
   })
@@ -56,10 +56,11 @@ function loadRoute(name, state) {
 }
 
 test('OTP delivery sends the stored code and excludes private values from logs', async () => {
-  const state = { result: { error: null } }
+  const state = { result: { error: null }, sender: 'FormSetu <mail@example.invalid>' }
   const route = loadRoute('send-otp', state)
   const response = await route.post({ email: 'private-fixture@example.invalid' })
   assert.equal(response.status, 200)
+  assert.equal(state.email.from, state.sender)
   const code = state.email.html.match(/>\s*(\d{6})\s*<\/div>/)?.[1]
   assert.ok(code)
   assert.match(state.insert[0].otp, /^hmac:/)

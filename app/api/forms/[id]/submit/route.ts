@@ -303,7 +303,7 @@ export async function POST(
           })
 
           await resend.emails.send({
-            from: "FormSetu <onboarding@resend.dev>",
+            from: process.env.RESEND_FROM_EMAIL?.trim() || "FormSetu <onboarding@resend.dev>",
             to: [ownerEmail],
             subject: `New response to "${form.title || "Untitled Form"}"`,
             html,
@@ -358,7 +358,7 @@ export async function POST(
         })
 
         await resend.emails.send({
-          from: "FormSetu <onboarding@resend.dev>",
+          from: process.env.RESEND_FROM_EMAIL?.trim() || "FormSetu <onboarding@resend.dev>",
           to: [targetRespondentEmail],
           subject: `Your response to "${form.title || "Untitled Form"}" has been recorded`,
           html: respondentHtml,
@@ -442,7 +442,7 @@ export async function POST(
           })
 
           await resend.emails.send({
-            from: "FormSetu Approvals <onboarding@resend.dev>",
+            from: process.env.RESEND_FROM_EMAIL?.trim() || "FormSetu Approvals <onboarding@resend.dev>",
             to: [stage1.approverEmail],
             subject: `Action Required: Stage 1 Approval for "${form.title}"`,
             html: `

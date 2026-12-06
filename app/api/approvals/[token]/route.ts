@@ -137,7 +137,7 @@ export async function POST(
           })
 
           await resend.emails.send({
-            from: "FormSetu Approvals <onboarding@resend.dev>",
+            from: process.env.RESEND_FROM_EMAIL?.trim() || "FormSetu Approvals <onboarding@resend.dev>",
             to: [nextStage.approverEmail],
             subject: `Action Required: Stage ${nextStage.stage} Approval for "${form?.title}"`,
             html: `

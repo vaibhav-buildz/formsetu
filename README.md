@@ -93,6 +93,7 @@ GEMINI_API_KEY=your_gemini_api_key
 GEMINI_MODEL=gemini-3.6-flash
 
 RESEND_API_KEY=your_resend_api_key
+RESEND_FROM_EMAIL=notifications@your_verified_domain
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
 
