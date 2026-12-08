@@ -1,7 +1,8 @@
 "use client"
 
+
 import React, { useState } from "react"
-import { Palette, Check, Sparkles, Layout } from "lucide-react"
+import { Palette, Check } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -150,7 +151,7 @@ export function ThemeStudioModal({
                   <button
                     key={f.id}
                     type="button"
-                    onClick={() => setTheme({ ...theme, fontFamily: f.id as any })}
+                    onClick={() => setTheme({ ...theme, fontFamily: f.id as FormTheme["fontFamily"] })}
                     className={`px-3 py-2 rounded-lg text-xs font-medium border text-left transition ${
                       theme.fontFamily === f.id
                         ? "border-primary bg-primary text-primary-foreground"
@@ -173,7 +174,7 @@ export function ThemeStudioModal({
                   <button
                     key={b.id}
                     type="button"
-                    onClick={() => setTheme({ ...theme, background: b.id as any })}
+                    onClick={() => setTheme({ ...theme, background: b.id as FormTheme["background"] })}
                     className={`flex items-center gap-2 p-2 rounded-xl border text-left transition ${
                       theme.background === b.id
                         ? "border-primary ring-2 ring-primary/20"
@@ -197,7 +198,7 @@ export function ThemeStudioModal({
                   <button
                     key={btn.id}
                     type="button"
-                    onClick={() => setTheme({ ...theme, buttonShape: btn.id as any })}
+                    onClick={() => setTheme({ ...theme, buttonShape: btn.id as FormTheme["buttonShape"] })}
                     className={`flex-1 py-2 text-xs font-semibold border transition ${btn.radius} ${
                       theme.buttonShape === btn.id
                         ? "border-primary bg-primary text-primary-foreground"
@@ -218,7 +219,7 @@ export function ThemeStudioModal({
                 </label>
                 <select
                   value={theme.cardStyle}
-                  onChange={(e) => setTheme({ ...theme, cardStyle: e.target.value as any })}
+                  onChange={(e) => setTheme({ ...theme, cardStyle: e.target.value as FormTheme["cardStyle"] })}
                   className="w-full px-3 py-2 text-xs rounded-xl border border-border bg-background text-foreground"
                 >
                   {cardStyles.map((c) => (
@@ -238,7 +239,7 @@ export function ThemeStudioModal({
                     <button
                       key={pos.id}
                       type="button"
-                      onClick={() => setTheme({ ...theme, logoPosition: pos.id as any })}
+                      onClick={() => setTheme({ ...theme, logoPosition: pos.id as FormTheme["logoPosition"] })}
                       className={`flex-1 py-2 text-center transition ${
                         theme.logoPosition === pos.id
                           ? "bg-primary text-primary-foreground font-semibold"

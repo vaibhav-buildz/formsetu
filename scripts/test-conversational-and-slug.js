@@ -1,7 +1,9 @@
-const { chromium } = require("playwright")
-const { createClient } = require("@supabase/supabase-js")
-const fs = require("fs")
-const path = require("path")
+import { fileURLToPath } from "node:url"
+import { chromium } from "playwright"
+import { createClient } from "@supabase/supabase-js"
+import fs from "fs"
+import path from "path"
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 // Load .env.local
 const envText = fs.readFileSync(".env.local", "utf-8")
@@ -94,7 +96,7 @@ async function runTests() {
     }
 
     // Fetch initial slug from Supabase
-    const { data: initialFormData, error: initialFormErr } = await supabaseAdmin
+    const { data: initialFormData } = await supabaseAdmin
       .from("forms")
       .select("slug, settings")
       .eq("id", formId)

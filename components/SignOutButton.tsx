@@ -27,8 +27,8 @@ export function SignOutButton({
       await supabase.auth.signOut()
       router.push("/login")
       router.refresh()
-    } catch (error) {
-      console.error("Error signing out:", error)
+    } catch  {
+      console.error("Error signing out:")
     } finally {
       setLoading(false)
     }

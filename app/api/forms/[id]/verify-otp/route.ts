@@ -1,33 +1,14 @@
-import { createServerClient } from "@supabase/ssr"
 import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
-import { cookies } from "next/headers"
 import { NextResponse } from "next/server"
+import { matchesOtp, otpVerifier } from "@/lib/otp"
+import { formAccessProof } from "@/lib/form-access"
 
 export async function POST(
   req: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params
-  const cookieStore = await cookies()
-
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll()
-        },
-        setAll(cookiesToSet) {
-          try {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            )
-          } catch {}
-        },
-      },
-    }
-  )
+  const supabase = createSupabaseAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
 
   try {
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
@@ -65,15 +46,12 @@ export async function POST(
 
     const cleanEmail = email.trim().toLowerCase()
     const cleanCode = code.trim()
+    if (!/^\d{6}$/.test(cleanCode)) return NextResponse.json({ error: "Invalid verification code" }, { status: 400 })
+    const { data: allowed, error: rateError } = await supabase.rpc("formsetu_take_rate_limit", { p_key: otpVerifier(form.id, cleanEmail, "verification"), p_limit: 6, p_seconds: 600 })
+    if (rateError) return NextResponse.json({ error: "Verification temporarily unavailable" }, { status: 503 })
+    if (!allowed) return NextResponse.json({ error: "Too many verification attempts" }, { status: 429 })
 
-    console.log("[VERIFY-OTP LOOKUP INPUTS]", {
-      routeParamId: id,
-      resolvedFormId: form.id,
-      rawEmailInput: email,
-      cleanEmailNormalized: cleanEmail,
-      rawCodeInput: code,
-      cleanCodeNormalized: cleanCode,
-    })
+
 
     const serviceRoleKey =
       process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -85,7 +63,6 @@ export async function POST(
     )
 
     const now = Date.now()
-    const nowIso = new Date().toISOString()
 
     // Find recent OTP verifications for this form and email
     const { data: records, error: fetchError } = await dbClient
@@ -96,30 +73,7 @@ export async function POST(
       .order("created_at", { ascending: false })
       .limit(10)
 
-    console.log("[VERIFY-OTP DEBUG QUERY RESULT]", {
-      submittedFormId: form.id,
-      submittedEmail: cleanEmail,
-      submittedCode: cleanCode,
-      serverNowIso: nowIso,
-      serverNowTime: now,
-      fetchError: fetchError?.message || null,
-      recordsCount: records?.length || 0,
-      records: records?.map((r) => {
-        const expTime = new Date(r.expires_at).getTime()
-        const storedOtp = r.otp ?? r.code
-        return {
-          id: r.id,
-          otp: storedOtp,
-          otpType: typeof storedOtp,
-          otpMatch: String(storedOtp).trim() === cleanCode,
-          expires_at: r.expires_at,
-          expiresAtTime: expTime,
-          isExpired: isNaN(expTime) || expTime < now,
-          verified: r.verified,
-          created_at: r.created_at,
-        }
-      }),
-    })
+
 
     if (fetchError || !records || records.length === 0) {
       return NextResponse.json(
@@ -131,7 +85,7 @@ export async function POST(
     // Find the matching unexpired OTP record
     const matchingRecord = records.find((r) => {
       const storedOtp = r.otp ?? r.code
-      const isCodeMatch = String(storedOtp).trim() === cleanCode
+      const isCodeMatch = !r.verified && matchesOtp(storedOtp, form.id, cleanEmail, cleanCode)
       const expTime = new Date(r.expires_at).getTime()
       const isNotExpired = !isNaN(expTime) && expTime >= now
       return isCodeMatch && isNotExpired
@@ -141,7 +95,7 @@ export async function POST(
       // Check if code matched an expired record
       const expiredMatch = records.find((r) => {
         const storedOtp = r.otp ?? r.code
-        return String(storedOtp).trim() === cleanCode
+        return matchesOtp(storedOtp, form.id, cleanEmail, cleanCode)
       })
       if (expiredMatch) {
         return NextResponse.json(
@@ -157,24 +111,31 @@ export async function POST(
     }
 
     // Mark as verified
-    const { error: updateErr } = await dbClient
+    const { data: updated, error: updateErr } = await dbClient
       .from("email_otp_verifications")
-      .update({ verified: true })
+      .update({ verified: true, expires_at: new Date(now + 30 * 60 * 1000).toISOString() })
       .eq("id", matchingRecord.id)
+      .eq("verified", false)
+      .select("id")
+      .maybeSingle()
 
     if (updateErr) {
-      console.error("[VERIFY-OTP] Failed to update verified status:", updateErr)
+      console.error("Verification operation failed")
+      return NextResponse.json({ error: "Unable to save verification" }, { status: 503 })
     }
+    if (!updated) return NextResponse.json({ error: "Verification code already used" }, { status: 409 })
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       success: true,
       verified: true,
       message: "Email successfully verified",
     })
-  } catch (error: any) {
-    console.error("Error verifying OTP:", error)
+    response.cookies.set(`form-otp-${form.id}`, formAccessProof(form.id, `otp:${cleanEmail}:${matchingRecord.id}`), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 1800 })
+    return response
+  } catch {
+    console.error("Verification operation failed")
     return NextResponse.json(
-      { error: error.message || "Failed to verify code" },
+      { error: "Unable to complete verification" },
       { status: 500 }
     )
   }

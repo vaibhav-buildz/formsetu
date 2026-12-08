@@ -1,36 +1,37 @@
-# FINAL TEST REPORT
+# Final verification report
 
-**NOT PRODUCTION READY**
+Verified 5 December 2026 (Asia/Calcutta), branch `remediation-production-readiness`.
 
-Baseline commit 2904812. Local test evidence came from the follow-up fixture run and five rerun validation tests. The browser original brand aggregate was replaced with its four underlying checks.
+## Verification after the security migration
 
-- Local executed 101 cases, 88 passed and 13 failed. The five unit tests covered 100% of the two validation modules. Project-wide code coverage was not measured.
-- Production executed 13 cases, 12 passed and 1 failed. 2 production probes were blocked. Combined executed cases total 114.
-- The feature matrix tracks 43 grouped areas, with representative evidence in 24 (58.5% of applicable groups). 17 groups have no direct execution and two are not applicable. Partial scenario coverage is labeled in the matrix.
-- Local blocked scope remains six legacy suites plus isolated backend/provider acceptance and production-mode checkout acceptance. Two destructive repository scripts were skipped.
-- Baseline tracker has 20 findings, including 9 P1, 8 P2 and 3 P3. The authorized baseline npm scan found 18 affected packages, two critical. No deployed exploit was claimed.
+The final coordinator recorded exit 0 for all ten stages: clean install, dependency audit, lint, types, unit, real database, real browsers, fixture regression, standard production build and production startup. Initial database assertions expected anonymous empty rows; they were tightened to require SQLSTATE 42501 and null data after privilege revocation. Authenticated non-owners must have no error and zero rows. The final complete rerun passed; no tests were skipped or authorization weakened.
 
-The checkout still fails Next’s production page export validation. Fix the build, credential handling and authorization first, then verify patched dependencies, provision an isolated Supabase environment, and prove release commit parity and authenticated acceptance.
+- 50 unit tests passed; lint has zero errors/warnings; typecheck passed; npm audit has zero advisories.
+- 23 real PostgreSQL/Auth/Storage integration cases passed under migration 10.
+- 58 production-mode build/browser checks passed: build plus 19 workflows each in Chromium, Linux Firefox and WebKit.
+- 93 fixture aggregates passed. Original 101-case accounting expands one branding aggregate into four and includes five original unit cases already counted in the 50-unit total; do not sum these as unique tests.
+- Fresh standard production build and 13 startup checks passed.
+- Five production-schema migration checks passed. They reproduce three legacy leaks, verify closure under ten migrations, enforce role/storage boundaries and an added permissive-policy attack, and execute all seven RPCs against the actual production table contract using synthetic records.
+- Five real Storage API groups passed: published-prefix upload, owner/private download, denied cross-account/anonymous overwrite/delete, own-prefix image writes/MIME 415/size limits, and intentional public image bytes with private metadata/mutations.
+- Three local recovery checks passed on the migrated database, including data hashes over 13 tables, function definitions/owners/ACLs, policies/triggers/catalog, actual role isolation and separately checksummed Storage byte backups.
+- Three mixed-version counterexamples were reproduced: old direct inserts bypass quota, old metadata writes duplicate trigger rows, and public certificate links fail after privacy changes. These are hazard proofs, not compatibility passes.
 
-- [FEATURE_INVENTORY](FEATURE_INVENTORY.md)
-- [FEATURE_TEST_MATRIX](FEATURE_TEST_MATRIX.md)
-- [FUNCTIONAL_TEST_REPORT](FUNCTIONAL_TEST_REPORT.md)
-- [ERROR_HANDLING_REPORT](ERROR_HANDLING_REPORT.md)
-- [SECURITY_AUDIT_REPORT](SECURITY_AUDIT_REPORT.md)
-- [PERFORMANCE_REPORT](PERFORMANCE_REPORT.md)
-- [DEPLOYMENT_VERIFICATION_REPORT](DEPLOYMENT_VERIFICATION_REPORT.md)
-- [BUG_TRACKER](BUG_TRACKER.md)
-- [Baseline audit](../../FORMSETU_TEST_REPORT.md)
+Prior live AI (six functions) and provider simulation/echo (two checks) remain evidence from the previous verified milestone and were not needlessly repeated. No real recipient/customer endpoint or physical dictation acceptance is claimed. Last public candidate-contract smoke remains 11/14, with worker 404, portal 400 instead of 401, and absent CSP; it was not rerun merely to reproduce known deployed-code differences.
 
-- **Executed.** `scripts/test-rename-formsetu.js` ran with fixture-backed Next at localhost and passed four checks. The dashboard check followed the anonymous redirect and cannot establish authenticated dashboard branding. Its login pass predicate only checks for absence of the old name, although the measured output also had the expected brand.
-- **Blocked (6 legacy suites).** `scripts/run-e2e-tests.js`, `scripts/test-ai-generation.js`, `scripts/test-new-features.js`, `scripts/test-conversational-and-slug.js`, `scripts/test-profile-page.js`, `scripts/test-scroll-layout.js`. These scripts depend on authenticated setup or an actual Supabase store and several read `.env.local` directly and write database records or tracked artifacts. Their live credentials were not used. The local runner covers safe overlapping cases.
-- **Blocked (3 additional groups).** Real database/role/provider acceptance and performance, production-mode browser/deployment acceptance, and authorized read-only production smoke. The first needs a disposable backend, the second a working production build, and the third specific authorization and a read-only smoke procedure.
-- **Skipped (2 scripts).** `scripts/test-prod-smoke.js` creates and deletes live data despite the smoke-test name. `scripts/cleanup-test-data.js` is a destructive utility. Neither meets the audit's data-safety constraint. There is no configured standalone formatter check or original unit-test script.
+## Recovery evidence and remaining gate
 
-## Follow-up commands
+The local failures under postgres were resolved by using the already-existing local Supabase administrator, preserving all owners, grants, policies and triggers. The migrated full-database restore succeeds into a clean template0 scratch database in one transaction, with nonempty synthetic Auth/response/file fixtures and semantic ACL/data comparison. It does not disable policies/triggers or strip owners/privileges.
 
-- `node scripts/test-isolated-audit.mjs coverage/formsetu-audit/follow-up` exited 1 with the recorded acceptance failures.
-- `node --test --experimental-test-coverage "--test-coverage-include=lib/validations/*.ts" scripts/test-audit-validation.mjs` passed five tests.
-- `npm.cmd run lint` reported 192 errors and 42 warnings. `npm.cmd exec --offline -- tsc --noEmit --incremental false` exited 2 on the generated LoginForm type check.
-- `curl.exe` performed 11 read-only GET checks and a root HTTPS HEAD. `Resolve-DnsName` returned A records. `node scripts/test-live-readonly.mjs` reproduces the Node/Playwright probe when outbound access is available.
-- The previously authorized `npm.cmd audit --json --fetch-retries=0 --fetch-timeout=15000` rerun reported no usable report.
+This is a same-cluster local recovery rehearsal: roles, binaries and encryption context are reused. It does not certify the actual production backup, a new hosted Auth/Storage service, or independent Vault/root-key recovery. Storage byte backups were checksummed and read from disk; they were not restored through a new target Storage API. Official local roles/schema/data CLI exports also succeeded with separate checksums. Managed schema customizations, Auth settings/identities/credentials, object bytes, migration history and encryption context need the provider-supported recovery procedure.
+
+User decision: leave new disposable-project creation for explicit approval. No hosted project was created. Secure production direct/session-pool DATABASE_URL and a designated disposable restore target remain prerequisites for an actual production-backup rehearsal. Full hosted recovery remains a mandatory release gate, not waived by local success.
+
+Latest migrated local archive SHA-256: 2da6a10689a76b48eb2a73c62740eb0580eec4f4f7652bb9d488f0253ba775b2. Catalog SHA-256: ec55dd0e9d57ec217648800c699bb631e8ebbb9b17890dfeee993fd01ab70d1c. Each synthetic byte backup SHA-256: da04d1ed883eab9ed9d00bc7539b741b064d942a96a493221790aaa2af4b1d50. Private evidence: coverage/formsetu-audit/recovery/results.json and provider-backup-checksums.json. Owned scratch DBs/users/assets were cleaned; source stack preserved.
+
+**NOT PRODUCTION READY.** See [REMEDIATION_REPORT.md](REMEDIATION_REPORT.md) for authenticated production findings, all commit hashes and remaining gates.
+
+## Collaboration verification
+
+Implementation `5b375c640b900c7df296466d45459e93b957755d` passed all eleven coordinator stages. Results include 50 unit tests, 23 database cases plus the four-identity collaboration suite, 61 build/browser checks, 93 fixture checks, and 13 startup checks. The browser run covers 20 workflows each on Chromium, Firefox and WebKit, plus the isolated build. The separate standard production build and startup passed. Lint, types and the dependency audit passed with zero reported vulnerabilities. The schema-only replica applied all eleven migrations in order.
+
+The automated suite covers OAuth callback handling, local SMTP confirmation and reset, webhook guardrails, and synthetic dictation behavior. Real OAuth, mailbox and customer webhook delivery, and microphone acceptance remain open. Use the deployment checklist for isolated Preview setup and the manual steps. Hosted recovery remains blocked and the release verdict remains NOT PRODUCTION READY.

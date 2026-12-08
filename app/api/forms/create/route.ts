@@ -51,8 +51,8 @@ export async function POST() {
     .single()
 
   if (error) {
-    console.error("Error creating form:", error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    console.error("Request operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 
   return NextResponse.json(newForm)

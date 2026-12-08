@@ -93,24 +93,18 @@ export default function SignupPage() {
     },
   })
 
-  const handleGitHubLogin = async () => {
-    const supabaseClient = createClient()
-    await supabaseClient.auth.signInWithOAuth({
-      provider: "github",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-      },
-    })
-  }
-
-  const handleGoogleLogin = async () => {
-    const supabaseClient = createClient()
-    await supabaseClient.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
-      },
-    })
+  async function handleOAuth(provider: "github" | "google") {
+    setError(null)
+    const message = "Could not start social sign-in. Try again or use your email."
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo: `${window.location.origin}/auth/callback` },
+      })
+      if (error) setError(message)
+    } catch {
+      setError(message)
+    }
   }
 
   async function onSubmit(data: SignupInput) {
@@ -119,9 +113,10 @@ export default function SignupPage() {
     setLoading(true)
 
     try {
-      const { error: authError } = await supabase.auth.signUp({
+      const { data: authData, error: authError } = await supabase.auth.signUp({
         email: data.email,
         password: data.password,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
       })
 
       if (authError) {
@@ -129,13 +124,14 @@ export default function SignupPage() {
         return
       }
 
-      // TODO: [TEMPORARY] Email verification has been disabled in Supabase for testing.
-      // We automatically redirect to the dashboard. Re-enable email confirmation before production
-      // and revert this back to showing the "Check your email" message.
+      if (!authData.session) {
+        setSuccessMessage("Check your email to confirm your account")
+        return
+      }
       router.push("/dashboard")
-      // setSuccessMessage("Check your email to confirm your account")
-      // form.reset()
-    } catch (err: any) {
+      router.refresh()
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setError(err?.message || "An unexpected error occurred.")
     } finally {
       setLoading(false)
@@ -157,7 +153,7 @@ export default function SignupPage() {
               type="button"
               variant="outline"
               className="w-full flex items-center justify-center gap-2"
-              onClick={handleGoogleLogin}
+              onClick={() => handleOAuth("google")}
             >
               <GoogleIcon className="h-4 w-4" />
               Google
@@ -166,7 +162,7 @@ export default function SignupPage() {
               type="button"
               variant="outline"
               className="w-full flex items-center justify-center gap-2"
-              onClick={handleGitHubLogin}
+              onClick={() => handleOAuth("github")}
             >
               <GithubIcon className="h-4 w-4" />
               GitHub
@@ -185,7 +181,7 @@ export default function SignupPage() {
             </div>
           ) : (
             <Form {...form}>
-              <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+              <form method="post" action="/signup" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
                 <FormField
                   control={form.control}
                   name="email"

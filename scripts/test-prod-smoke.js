@@ -1,7 +1,9 @@
-const { chromium } = require("playwright")
-const { createClient } = require("@supabase/supabase-js")
-const fs = require("fs")
-const path = require("path")
+import { fileURLToPath } from "node:url"
+import { chromium } from "playwright"
+import { createClient } from "@supabase/supabase-js"
+import fs from "fs"
+import path from "path"
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 // Load .env.local for Supabase admin helpers
 const envText = fs.readFileSync(".env.local", "utf-8")
@@ -218,7 +220,7 @@ async function runProductionSmokeTests() {
         passed: true,
         details: `Generated new form ${aiFormId} via Gemini AI on production dashboard`
       })
-    } catch (aiErr) {
+    } catch {
       console.log("❌ AI Form Generation failed on production (GEMINI_API_KEY missing in Vercel env)")
       results.push({
         step: "AI Form Generation (Gemini)",
@@ -257,7 +259,7 @@ async function runProductionSmokeTests() {
         passed: aiAuditOk,
         details: aiAuditOk ? `Audit returned score ${aiAuditJson.overallScore}/100` : `Failed: ${aiAuditJson.error}`
       })
-    } catch (auditErr) {
+    } catch {
       results.push({
         step: "AI Form Auditor Feature",
         passed: false,

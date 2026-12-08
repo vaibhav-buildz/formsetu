@@ -1,6 +1,8 @@
-const { chromium } = require("playwright")
-const fs = require("fs")
-const path = require("path")
+import { fileURLToPath } from "node:url"
+import { chromium } from "playwright"
+import fs from "fs"
+import path from "path"
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 // Load .env.local
 const envText = fs.readFileSync(".env.local", "utf-8")

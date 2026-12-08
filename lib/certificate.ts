@@ -63,7 +63,7 @@ export function generateCertificatePdf(data: CertificateData): jsPDF {
   doc.setFontSize(13)
   doc.setTextColor(51, 65, 85)
 
-  let bodyText = data.templateText
+  const bodyText = data.templateText
     ? data.templateText
         .replace(/\{\{respondent_name\}\}/gi, recipient)
         .replace(/\{\{respondent_email\}\}/gi, data.respondentEmail || "")

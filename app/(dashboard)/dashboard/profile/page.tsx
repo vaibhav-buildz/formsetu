@@ -1,10 +1,11 @@
 "use client"
 
+import Image from "next/image"
 import * as React from "react"
 import { useRouter } from "next/navigation"
-import { useForm } from "react-hook-form"
+import { useForm, useWatch } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
-import { User, Upload, Check, Bell, Lock, AlertTriangle, ShieldAlert, LogOut, Loader2 } from "lucide-react"
+import { User, Upload, Bell, Lock, AlertTriangle, ShieldAlert, Loader2 } from "lucide-react"
 
 import { createClient } from "@/lib/supabase"
 import { orgProfileSchema, type OrgProfileInput } from "@/lib/validations/org-profile"
@@ -108,7 +109,7 @@ export default function ProfilePage() {
     },
   })
 
-  const orgLogoUrl = orgForm.watch("logo_url")
+  const orgLogoUrl = useWatch({ control: orgForm.control, name: "logo_url" })
 
   // Load user session & profile data
   React.useEffect(() => {
@@ -143,7 +144,7 @@ export default function ProfilePage() {
           orgForm.reset({
             logo_url: orgData.logo_url || "",
             org_name: orgData.org_name || "",
-            org_type: (orgData.org_type as any) || "Company",
+            org_type: orgProfileSchema.shape.org_type.safeParse(orgData.org_type).data || "Company",
             tagline: orgData.tagline || "",
             primary_color: orgData.primary_color || "#C4622D",
             accent_color: orgData.accent_color || "#1F6F6B",
@@ -151,8 +152,8 @@ export default function ProfilePage() {
             contact_email: orgData.contact_email || "",
           })
         }
-      } catch (err) {
-        console.error("Error loading user profile data:", err)
+      } catch  {
+        console.error("Error loading user profile data:")
       } finally {
         setFetching(false)
       }
@@ -220,7 +221,8 @@ export default function ProfilePage() {
           data: { avatar_url: publicUrl },
         })
       }
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setAvatarError(err?.message || "Failed to upload avatar.")
     } finally {
       setUploadingAvatar(false)
@@ -248,7 +250,8 @@ export default function ProfilePage() {
 
       setProfileMsg({ type: "success", text: "Profile information saved successfully." })
       setTimeout(() => setProfileMsg(null), 3000)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setProfileMsg({ type: "error", text: err?.message || "Failed to save profile." })
     } finally {
       setSavingProfile(false)
@@ -294,7 +297,8 @@ export default function ProfilePage() {
       if (publicUrlData?.publicUrl) {
         orgForm.setValue("logo_url", publicUrlData.publicUrl)
       }
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setLogoError(err?.message || "Failed to upload logo image.")
     } finally {
       setUploadingLogo(false)
@@ -337,7 +341,8 @@ export default function ProfilePage() {
 
       setOrgMsg({ type: "success", text: "Organisation branding saved successfully." })
       setTimeout(() => setOrgMsg(null), 3000)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setOrgMsg({ type: "error", text: err?.message || "An error occurred saving org profile." })
     } finally {
       setSavingOrg(false)
@@ -389,7 +394,8 @@ export default function ProfilePage() {
       setNewPassword("")
       setConfirmPassword("")
       setTimeout(() => setPasswordMsg(null), 3000)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setPasswordMsg({ type: "error", text: err?.message || "Failed to update password." })
     } finally {
       setUpdatingPassword(false)
@@ -417,7 +423,8 @@ export default function ProfilePage() {
         text: `Email notifications ${checked ? "enabled" : "disabled"}.`,
       })
       setTimeout(() => setNotificationMsg(null), 3000)
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setNotificationMsg({ type: "error", text: err?.message || "Failed to update preference." })
     } finally {
       setUpdatingNotifications(false)
@@ -453,7 +460,8 @@ export default function ProfilePage() {
       // Success -> sign out and redirect to login
       await supabase.auth.signOut().catch(() => {})
       router.push("/login")
-    } catch (err: any) {
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
       setDeleteError(err?.message || "An unexpected error occurred during account deletion.")
       setDeletingAccount(false)
     }
@@ -498,7 +506,7 @@ export default function ProfilePage() {
               <div className="flex items-center gap-5">
                 <div className="relative h-20 w-20 overflow-hidden rounded-full border-2 border-border bg-muted flex items-center justify-center shrink-0">
                   {avatarUrl ? (
-                    <img
+                    <Image unoptimized width={128} height={128}
                       src={avatarUrl}
                       alt="Avatar"
                       className="h-full w-full object-cover"
@@ -617,7 +625,7 @@ export default function ProfilePage() {
                   {orgLogoUrl ? (
                     <div className="flex items-center gap-4">
                       <div className="relative h-20 w-20 overflow-hidden rounded-md border border-border bg-background p-1">
-                        <img
+                        <Image unoptimized width={128} height={128}
                           src={orgLogoUrl}
                           alt="Organisation Logo"
                           className="h-full w-full object-contain"

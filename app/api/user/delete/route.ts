@@ -52,47 +52,20 @@ export async function POST(req: Request) {
       )
     }
 
-    const serviceRoleKey =
-      process.env.SUPABASE_SERVICE_ROLE_KEY ||
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+    if (!serviceRoleKey) return NextResponse.json({ error: "Account deletion unavailable" }, { status: 503 })
+    const supabaseAdmin = createSupabaseAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, serviceRoleKey)
 
-    const supabaseAdmin = createSupabaseAdminClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      serviceRoleKey!
-    )
-
-    // 1. Find user forms to cascade delete child records
-    const { data: userForms } = await supabaseAdmin
-      .from("forms")
-      .select("id")
-      .eq("user_id", user.id)
-
-    const formIds = (userForms || []).map((f) => f.id)
-
-    if (formIds.length > 0) {
-      await supabaseAdmin.from("questions").delete().in("form_id", formIds)
-      await supabaseAdmin.from("responses").delete().in("form_id", formIds)
-      await supabaseAdmin
-        .from("email_otp_verifications")
-        .delete()
-        .in("form_id", formIds)
-      await supabaseAdmin.from("forms").delete().in("id", formIds)
-    }
-
-    // 2. Delete org profile & profile records
-    await supabaseAdmin.from("org_profiles").delete().eq("user_id", user.id)
-    try {
-      await supabaseAdmin.from("profiles").delete().eq("id", user.id)
-    } catch {}
-
+    // The auth deletion and foreign-key cascades execute as one database transaction.
+    // Never erase application data before the identity deletion has succeeded.
     // 3. Delete auth user record via Admin API
     const { error: deleteUserError } =
       await supabaseAdmin.auth.admin.deleteUser(user.id)
 
     if (deleteUserError) {
-      console.error("Error deleting auth user:", deleteUserError)
+      console.error("Request operation failed")
       return NextResponse.json(
-        { error: deleteUserError.message || "Failed to delete user account." },
+        { error: "Failed to delete user account." },
         { status: 500 }
       )
     }
@@ -101,10 +74,11 @@ export async function POST(req: Request) {
     await supabase.auth.signOut().catch(() => {})
 
     return NextResponse.json({ success: true, message: "Account deleted successfully." })
-  } catch (err: any) {
-    console.error("Unexpected error in /api/user/delete:", err)
+  } catch  {
+    
+    console.error("Request operation failed")
     return NextResponse.json(
-      { error: err?.message || "Internal server error." },
+      { error: "Unable to complete request" },
       { status: 500 }
     )
   }

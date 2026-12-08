@@ -48,7 +48,7 @@ export default async function FormEditPage({
     .maybeSingle()
 
   if (formError || !form) {
-    console.error("Form not found or unauthorized:", formError)
+    console.error("Form not found or unauthorized:")
     redirect("/dashboard")
   }
 

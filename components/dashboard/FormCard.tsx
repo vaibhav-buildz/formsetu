@@ -3,7 +3,7 @@
 import * as React from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card"
+import { Card, CardHeader, CardTitle, CardFooter } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import {
   AlertDialog,
@@ -42,7 +42,7 @@ interface FormCardProps {
     status: string
     created_at: string
     responses?: Array<{ count: number }>
-    [key: string]: any
+    responses_count?: number
   }
 }
 
@@ -67,8 +67,9 @@ export function FormCard({ form }: FormCardProps) {
       }
 
       router.refresh()
-    } catch (err: any) {
-      console.error("Delete form error:", err)
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+      console.error("Delete form error:")
       setCardError(err.message || "Failed to delete form")
     } finally {
       setIsDeleting(false)
@@ -88,8 +89,9 @@ export function FormCard({ form }: FormCardProps) {
       }
 
       router.push(`/dashboard/forms/${data.newFormId}/edit`)
-    } catch (err: any) {
-      console.error("Duplicate form error:", err)
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+      console.error("Duplicate form error:")
       setCardError(err.message || "Failed to duplicate form")
     } finally {
       setIsDuplicating(false)
@@ -236,7 +238,7 @@ export function FormCard({ form }: FormCardProps) {
       {/* Delete Confirmation Modal */}
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete '{formTitle}'?</AlertDialogTitle>
+          <AlertDialogTitle>Delete &apos;{formTitle}&apos;?</AlertDialogTitle>
           <AlertDialogDescription>
             This will permanently delete the form and all its responses. This cannot be undone.
           </AlertDialogDescription>

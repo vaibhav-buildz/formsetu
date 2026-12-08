@@ -78,7 +78,7 @@ function GoogleIcon(props: React.SVGProps<SVGSVGElement>) {
   )
 }
 
-export function LoginForm() {
+function LoginForm() {
   const router = useRouter()
   const searchParams = useSearchParams()
   const returnTo = searchParams.get("returnTo") || "/dashboard"
@@ -95,26 +95,19 @@ export function LoginForm() {
     },
   })
 
-  const handleGitHubLogin = async () => {
-    const supabaseClient = createClient()
+  async function handleOAuth(provider: "github" | "google") {
+    setError(null)
     const callbackNext = returnTo !== "/dashboard" ? `?next=${encodeURIComponent(returnTo)}` : ""
-    await supabaseClient.auth.signInWithOAuth({
-      provider: "github",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback${callbackNext}`,
-      },
-    })
-  }
-
-  const handleGoogleLogin = async () => {
-    const supabaseClient = createClient()
-    const callbackNext = returnTo !== "/dashboard" ? `?next=${encodeURIComponent(returnTo)}` : ""
-    await supabaseClient.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback${callbackNext}`,
-      },
-    })
+    const message = "Could not start social sign-in. Try again or use your email."
+    try {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo: `${window.location.origin}/auth/callback${callbackNext}` },
+      })
+      if (error) setError(message)
+    } catch {
+      setError(message)
+    }
   }
 
   async function onSubmit(data: LoginInput) {
@@ -128,15 +121,16 @@ export function LoginForm() {
       })
 
       if (authError) {
-        console.error("Supabase login error:", authError)
+        console.error("Supabase login error:")
         setError(authError.message)
         return
       }
 
       router.push(returnTo)
       router.refresh()
-    } catch (err: any) {
-      console.error("Unhandled login exception:", err)
+    } catch (caughtError) {
+    const err = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+      console.error("Unhandled login exception:")
       setError(err?.message || "An unexpected error occurred during login.")
     } finally {
       setLoading(false)
@@ -158,7 +152,7 @@ export function LoginForm() {
               type="button"
               variant="outline"
               className="w-full flex items-center justify-center gap-2"
-              onClick={handleGoogleLogin}
+              onClick={() => handleOAuth("google")}
             >
               <GoogleIcon className="h-4 w-4" />
               Google
@@ -167,7 +161,7 @@ export function LoginForm() {
               type="button"
               variant="outline"
               className="w-full flex items-center justify-center gap-2"
-              onClick={handleGitHubLogin}
+              onClick={() => handleOAuth("github")}
             >
               <GithubIcon className="h-4 w-4" />
               GitHub
@@ -181,7 +175,7 @@ export function LoginForm() {
           </div>
 
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+            <form method="post" action="/login" onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
               <FormField
                 control={form.control}
                 name="email"
@@ -261,7 +255,7 @@ export function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <React.Suspense fallback={<div className="flex min-h-screen items-center justify-center">Loading...</div>}>
+    <React.Suspense fallback={<div className="flex min-h-screen items-center justify-center"><span>Loading...</span><noscript>Enable JavaScript to sign in securely.</noscript></div>}>
       <LoginForm />
     </React.Suspense>
   )

@@ -13,7 +13,7 @@ interface SignatureCanvasProps {
 export function SignatureCanvas({ value, onChange, disabled }: SignatureCanvasProps) {
   const canvasRef = React.useRef<HTMLCanvasElement | null>(null)
   const [isDrawing, setIsDrawing] = React.useState(false)
-  const [hasDrawn, setHasDrawn] = React.useState(Boolean(value))
+  const hasDrawn = isDrawing || Boolean(value)
 
   // Initialize canvas
   React.useEffect(() => {
@@ -40,7 +40,7 @@ export function SignatureCanvas({ value, onChange, disabled }: SignatureCanvasPr
       }
       img.src = value
     }
-  }, [])
+  }, [value])
 
   const getCoordinates = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current
@@ -81,7 +81,6 @@ export function SignatureCanvas({ value, onChange, disabled }: SignatureCanvasPr
     const { x, y } = getCoordinates(e)
     ctx.lineTo(x, y)
     ctx.stroke()
-    setHasDrawn(true)
   }
 
   const stopDrawing = () => {
@@ -100,7 +99,6 @@ export function SignatureCanvas({ value, onChange, disabled }: SignatureCanvasPr
     const ctx = canvas.getContext("2d")
     if (!ctx) return
     ctx.clearRect(0, 0, canvas.width, canvas.height)
-    setHasDrawn(false)
     onChange("")
   }
 

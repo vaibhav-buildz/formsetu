@@ -1,9 +1,10 @@
-import { createServerClient } from "@supabase/ssr"
+import { escapeHtml } from "@/lib/html"
+import { randomInt } from "node:crypto"
 import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
-import { cookies } from "next/headers"
 import { NextResponse } from "next/server"
 import { z } from "zod"
 import { resend } from "@/lib/email/resend"
+import { otpVerifier } from "@/lib/otp"
 
 const emailSchema = z.string().email("Invalid email address")
 
@@ -12,26 +13,7 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params
-  const cookieStore = await cookies()
-
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        getAll() {
-          return cookieStore.getAll()
-        },
-        setAll(cookiesToSet) {
-          try {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options)
-            )
-          } catch {}
-        },
-      },
-    }
-  )
+  const supabase = createSupabaseAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
 
   try {
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
@@ -67,9 +49,13 @@ export async function POST(
     }
 
     const email = emailResult.data.trim().toLowerCase()
+    if (!process.env.RESEND_API_KEY) return NextResponse.json({ error: "Email delivery is not configured" }, { status: 503 })
+    const { data: allowed, error: rateError } = await supabase.rpc("formsetu_take_rate_limit", { p_key: otpVerifier(form.id, email, "issuance"), p_limit: 3, p_seconds: 600 })
+    if (rateError) return NextResponse.json({ error: "Verification temporarily unavailable" }, { status: 503 })
+    if (!allowed) return NextResponse.json({ error: "Please wait before requesting another code" }, { status: 429 })
 
     // Generate 6-digit numeric OTP code
-    const code = Math.floor(100000 + Math.random() * 900000).toString()
+    const code = randomInt(100000, 1000000).toString()
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString() // 10 minutes
 
     // Admin client for DB write
@@ -82,35 +68,28 @@ export async function POST(
       serviceRoleKey!
     )
 
-    console.log("[SEND-OTP DEBUG INSERT PAYLOAD]", {
-      form_id: form.id,
-      email,
-      otp: code,
-      verified: false,
-      expires_at: expiresAt,
-      hasServiceRoleKey: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
-    })
+
 
     // Save record to email_otp_verifications
-    const { data: insertData, error: dbError } = await dbClient
+    const { error: dbError } = await dbClient
       .from("email_otp_verifications")
       .insert([
         {
           form_id: form.id,
           email,
-          otp: code,
+          otp: otpVerifier(form.id, email, code),
           verified: false,
           expires_at: expiresAt,
         },
       ])
       .select()
 
-    console.log("[SEND-OTP DEBUG INSERT RESULT]", { insertData, dbError })
+
 
     if (dbError) {
-      console.error("Error saving OTP to database:", dbError)
+      console.error("Verification operation failed")
       return NextResponse.json(
-        { error: `Database error saving OTP: ${dbError.message}` },
+        { error: "Unable to store verification code" },
         { status: 500 }
       )
     }
@@ -120,7 +99,7 @@ export async function POST(
       <div style="font-family: sans-serif; max-width: 500px; margin: 0 auto; padding: 20px; border: 1px solid #e5e7eb; border-radius: 8px;">
         <h2 style="color: #111827; margin-bottom: 8px;">Verify your email address</h2>
         <p style="color: #4b5563; font-size: 14px; margin-bottom: 20px;">
-          You requested an email verification code to respond to <strong>${form.title || "the form"}</strong>.
+          You requested an email verification code to respond to <strong>${escapeHtml(form.title || "the form")}</strong>.
         </p>
         <div style="background-color: #f3f4f6; padding: 16px; text-align: center; border-radius: 8px; font-size: 32px; font-weight: bold; letter-spacing: 6px; color: #1f2937; margin-bottom: 20px;">
           ${code}
@@ -131,21 +110,22 @@ export async function POST(
       </div>
     `
 
-    const resendResult = await resend.emails.send({
-      from: "FormSetu <onboarding@resend.dev>",
+    const { error: deliveryError } = await resend.emails.send({
+      from: process.env.RESEND_FROM_EMAIL?.trim() || "FormSetu <onboarding@resend.dev>",
       to: [email],
       subject: `Your verification code for "${form.title || "FormSetu"}"`,
       html: htmlBody,
     })
 
-    console.log("OTP Email sent result:", resendResult)
 
+
+    if (deliveryError) return NextResponse.json({ error: "Unable to deliver verification code" }, { status: 503 })
     return NextResponse.json({
       success: true,
       message: "Verification code sent to your email",
     })
-  } catch (error: any) {
-    console.error("Error sending OTP:", error)
-    return NextResponse.json({ error: error.message || "Failed to send verification code" }, { status: 500 })
+  } catch {
+    console.error("Verification operation failed")
+    return NextResponse.json({ error: "Unable to complete verification" }, { status: 500 })
   }
 }

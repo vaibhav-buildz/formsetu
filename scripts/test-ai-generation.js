@@ -1,6 +1,6 @@
-const { chromium } = require("playwright")
-const { createClient } = require("@supabase/supabase-js")
-const fs = require("fs")
+import { chromium } from "playwright"
+import { createClient } from "@supabase/supabase-js"
+import fs from "fs"
 
 // Load .env.local
 const envText = fs.readFileSync(".env.local", "utf-8")
@@ -25,7 +25,7 @@ async function ensureTestUser() {
   const { data: users } = await supabaseAdmin.auth.admin.listUsers()
   let user = users?.users?.find((u) => u.email === TEST_EMAIL)
   if (!user) {
-    const { data: newUser, error: createErr } =
+    const { error: createErr } =
       await supabaseAdmin.auth.admin.createUser({
         email: TEST_EMAIL,
         password: TEST_PASSWORD,

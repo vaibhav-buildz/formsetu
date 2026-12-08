@@ -43,8 +43,12 @@ export function SlotBookingPicker({
 
   const [selectedDate, setSelectedDate] = React.useState<string>(parsedValue.date || "")
   const [selectedSlot, setSelectedSlot] = React.useState<string>(parsedValue.slot || "")
-  const [bookedSlots, setBookedSlots] = React.useState<string[]>([])
-  const [loadingSlots, setLoadingSlots] = React.useState(false)
+  const [slotCache, setBookedSlots] = React.useState<string[]>([])
+  const [loadedDate, setLoadedDate] = React.useState("")
+  const [failedDate, setFailedDate] = React.useState("")
+  const availabilityFailed = Boolean(selectedDate && failedDate === selectedDate)
+  const loadingSlots = Boolean(selectedDate && loadedDate !== selectedDate)
+  const bookedSlots = loadedDate === selectedDate ? slotCache : []
 
   // Generate all time slots for the configured window
   const allSlots = React.useMemo(() => {
@@ -75,42 +79,46 @@ export function SlotBookingPicker({
   // Fetch booked slots whenever selectedDate changes
   React.useEffect(() => {
     if (!selectedDate) {
-      setBookedSlots([])
       return
     }
 
     let isCancelled = false
-    setLoadingSlots(true)
 
-    fetch(`/api/forms/${formId}/slots?date=${selectedDate}`)
-      .then((res) => (res.ok ? res.json() : { bookedSlots: [] }))
+    fetch(`/api/forms/${formId}/slots?date=${selectedDate}&questionId=${encodeURIComponent(questionId)}`)
+      .then((res) => {
+        if (!res.ok) throw new Error("Unable to load booking availability")
+        return res.json()
+      })
       .then((data) => {
         if (!isCancelled) {
           setBookedSlots(data.bookedSlots || [])
+          setFailedDate("")
         }
       })
-      .catch((err) => {
-        console.warn("Could not fetch booked slots:", err)
+      .catch(() => {
+        if (!isCancelled) setFailedDate(selectedDate)
       })
       .finally(() => {
         if (!isCancelled) {
-          setLoadingSlots(false)
+          setLoadedDate(selectedDate)
         }
       })
 
     return () => {
       isCancelled = true
     }
-  }, [selectedDate, formId])
+  }, [selectedDate, formId, questionId])
 
   const handleSelectDate = (d: string) => {
     setSelectedDate(d)
+    setLoadedDate("")
+    setFailedDate("")
     setSelectedSlot("")
     onChange("")
   }
 
   const handleSelectSlot = (slot: string) => {
-    if (disabled || bookedSlots.includes(slot)) return
+    if (disabled || loadingSlots || availabilityFailed || bookedSlots.includes(slot)) return
     setSelectedSlot(slot)
     const combined = `${selectedDate} ${slot}`
     onChange(combined)
@@ -150,6 +158,8 @@ export function SlotBookingPicker({
             )}
           </div>
 
+          {availabilityFailed && <p role="alert" className="text-xs text-destructive">Could not check availability. Choose another date or reload and try again.</p>}
+
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 pt-1">
             {allSlots.map((slot) => {
               const isBooked = bookedSlots.includes(slot)
@@ -159,7 +169,7 @@ export function SlotBookingPicker({
                 <button
                   key={slot}
                   type="button"
-                  disabled={disabled || isBooked}
+                  disabled={disabled || loadingSlots || availabilityFailed || isBooked}
                   onClick={() => handleSelectSlot(slot)}
                   className={`px-3 py-2 text-xs font-medium rounded-lg border text-center transition-all flex items-center justify-center gap-1.5 ${
                     isSelected

@@ -1,3 +1,8 @@
+import { escapeHtml } from "@/lib/html"
+import { certificateDownload } from "@/lib/certificate-access"
+import { validateSubmissionAnswers } from "@/lib/form-validation"
+import { dispatchWebhook } from "@/lib/webhook"
+import type { ResponseMetadata } from "@/types/forms"
 import { createServerClient } from "@supabase/ssr"
 import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
 import { cookies } from "next/headers"
@@ -10,6 +15,7 @@ import {
 import { evaluateSpamScoreWithAI, generatePersonaReportWithAI } from "@/lib/ai"
 import { generateCertificatePdf } from "@/lib/certificate"
 import { createApprovalToken } from "@/lib/approval-token"
+import { verifyFormAccess } from "@/lib/form-access"
 import { formatDateTimeDDMMYYYY } from "@/lib/utils"
 
 
@@ -40,11 +46,12 @@ export async function POST(
   )
 
   try {
-    console.log("API /api/forms/[id]/submit ROUTE REACHED for param id/slug:", id)
+
 
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)
 
-    let formQuery = supabase
+    const publishedReader = createSupabaseAdminClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
+    let formQuery = publishedReader
       .from("forms")
       .select("id, title, user_id, settings, status")
       .eq("status", "published")
@@ -58,50 +65,34 @@ export async function POST(
     const { data: form, error: formError } = await formQuery.maybeSingle()
 
     if (formError || !form) {
-      console.error("Form error or not found in submit route:", formError)
+      console.error("Request operation failed")
       return NextResponse.json(
         { error: "Form not found or not published" },
         { status: 404 }
       )
     }
 
-    // Check response limit enforcement
-    if (form.settings?.response_limit) {
-      const limit = parseInt(form.settings.response_limit, 10)
-      if (!isNaN(limit) && limit > 0) {
-        const serviceRoleKey =
-          process.env.SUPABASE_SERVICE_ROLE_KEY ||
-          process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-
-        const tempAdmin = createSupabaseAdminClient(
-          process.env.NEXT_PUBLIC_SUPABASE_URL!,
-          serviceRoleKey!
-        )
-        const { count, error: countError } = await tempAdmin
-          .from("responses")
-          .select("*", { count: "exact", head: true })
-          .eq("form_id", form.id)
-
-        if (!countError && count !== null && count >= limit) {
-          return NextResponse.json(
-            { error: "This form has reached its response limit." },
-            { status: 403 }
-          )
-        }
-      }
+    if (form.settings?.expires_at && new Date(form.settings.expires_at).getTime() <= Date.now()) {
+      return NextResponse.json({ error: "This form has expired" }, { status: 403 })
     }
 
-
+    if (form.settings?.password_hash && !verifyFormAccess(form.id, form.settings.password_hash, cookieStore.get(`form-access-${form.id}`)?.value)) {
+      return NextResponse.json({ error: "Password verification required" }, { status: 403 })
+    }
     const body = await req.json()
-    console.log("INCOMING SUBMIT BODY:", JSON.stringify(body, null, 2))
     const { answers, respondent_email } = body
 
-    if (!answers || typeof answers !== "object") {
+    if (!answers || typeof answers !== "object" || Array.isArray(answers) || (respondent_email !== undefined && typeof respondent_email !== "string")) {
       return NextResponse.json(
         { error: "Invalid response data" },
         { status: 400 }
       )
     }
+
+    const { data: formQuestions, error: questionError } = await publishedReader.from("questions").select("id,type,title,required,position,options,settings,rules").eq("form_id", form.id)
+    if (questionError || !formQuestions) return NextResponse.json({ error: "Unable to validate response" }, { status: 503 })
+    const answerError = validateSubmissionAnswers(formQuestions, answers)
+    if (answerError) return NextResponse.json({ error: answerError }, { status: 400 })
 
     const mode: "none" | "login" | "otp" =
       form.settings?.email_verification_mode ||
@@ -155,7 +146,7 @@ export async function POST(
 
       const validVerification = verifications?.find((v) => {
         const expTime = new Date(v.expires_at).getTime()
-        return v.verified && (!isNaN(expTime) && expTime >= now - 60 * 60 * 1000)
+        return v.verified && (!isNaN(expTime) && expTime >= now)
       })
 
       if (verifError || !validVerification) {
@@ -163,6 +154,9 @@ export async function POST(
           { error: "Email verification required before submission" },
           { status: 403 }
         )
+      }
+      if (!verifyFormAccess(form.id, `otp:${cleanEmail}:${validVerification.id}`, cookieStore.get(`form-otp-${form.id}`)?.value)) {
+        return NextResponse.json({ error: "Email verification required in this browser" }, { status: 403 })
       }
 
       verifiedRespondentEmail = cleanEmail
@@ -185,20 +179,21 @@ export async function POST(
     if (form.settings?.aiPersonaPrompt && typeof form.settings.aiPersonaPrompt === "string" && form.settings.aiPersonaPrompt.trim()) {
       try {
         personaReport = await generatePersonaReportWithAI(form.settings.aiPersonaPrompt, answers, form.title || "Form")
-      } catch (pErr) {
-        console.warn("Persona report generation skipped on error:", pErr)
+      } catch {
+        console.warn("Request operation failed")
       }
     }
 
-    const metadata: Record<string, any> = {
+    const metadata: ResponseMetadata = {
       spamScore: spamCheck.score,
       isFlaggedSpam: spamCheck.isFlagged,
       spamReason: spamCheck.reason,
       personaReport: personaReport || undefined,
       submittedAt: new Date().toISOString(),
+      ...(form.settings?.approvalWorkflow?.enabled ? { approvals: { status: "pending", currentStage: 1, history: [] } } : {}),
     }
 
-    const insertRow: Record<string, any> = {
+    const insertRow: Record<string, unknown> = {
       form_id: form.id,
       answers,
       metadata,
@@ -210,96 +205,24 @@ export async function POST(
       insertRow.verification_method = verificationMethod
     }
 
-    // Insert response into responses table using adminSupabase to bypass RLS for public submissions
-    let { data: response, error: insertError } = await adminSupabase
-      .from("responses")
-      .insert([insertRow])
-      .select()
-      .maybeSingle()
-
-
-    if (insertError && verificationMethod && insertError.message?.includes("verification_method")) {
-      console.warn("Retrying response insert without verification_method column...")
-      delete insertRow.verification_method
-      const fallbackResult = await adminSupabase
-        .from("responses")
-        .insert([insertRow])
-        .select()
-        .maybeSingle()
-      response = fallbackResult.data
-      insertError = fallbackResult.error
-    }
+    const { data: response, error: insertError } = await adminSupabase.rpc("formsetu_insert_response", { p_row: insertRow, p_key: body.idempotency_key ?? null })
 
     if (insertError) {
-      console.error("Supabase insert error saving response:", insertError)
+      console.error("Request operation failed")
       return NextResponse.json(
-        { error: insertError.message },
-        { status: 500 }
+        { error: insertError.code === "P0001" ? "Form unavailable or response limit reached" : "Unable to save response" },
+        { status: insertError.code === "P0001" ? 403 : insertError.code === "23505" ? 409 : insertError.code === "22023" ? 400 : 503 }
       )
     }
 
-    console.log("SUCCESSFULLY INSERTED RESPONSE:", response)
 
-    // Insert corresponding rows into file_uploads table for file_upload questions
-    if (response?.id) {
-      try {
-        const { data: questions } = await supabase
-          .from("questions")
-          .select("id, type")
-          .eq("form_id", form.id)
-
-        const fileUploadQuestions = (questions || []).filter(
-          (q: any) => q.type === "file_upload"
-        )
-
-        for (const q of fileUploadQuestions) {
-          const storagePath = answers[q.id]
-          if (typeof storagePath === "string" && storagePath.trim()) {
-            const pathParts = storagePath.split("/")
-            const fileNameRaw = pathParts.pop() || ""
-            const fileName = fileNameRaw.replace(/^\d+-/, "") || fileNameRaw
-            let fileSize = 0
-
-            try {
-              const folder = pathParts.join("/")
-              const { data: files } = await supabase.storage
-                .from("response-files")
-                .list(folder, { search: fileNameRaw })
-
-              const matchingFile = files?.find((f) => f.name === fileNameRaw)
-              if (matchingFile?.metadata?.size) {
-                fileSize = matchingFile.metadata.size
-              }
-            } catch (err) {
-              console.error("Error fetching file size from storage:", err)
-            }
-
-            const { error: fileInsertError } = await adminSupabase
-              .from("file_uploads")
-              .insert([
-                {
-                  response_id: response.id,
-                  question_id: q.id,
-                  storage_path: storagePath,
-                  file_name: fileName,
-                  file_size: fileSize,
-                },
-              ])
-
-            if (fileInsertError) {
-              console.error("Supabase insert error for file_uploads:", fileInsertError)
-            }
-          }
-        }
-      } catch (err) {
-        console.error("Error processing file_uploads on submit:", err)
-      }
-    }
+    if (response?._replayed) return NextResponse.json({ success: true, responseId: response.id, personaReport: response.metadata?.personaReport || null, certificateUrl: await certificateDownload(adminSupabase, form.id, response.id, response.metadata) })
+    // Upload references and response metadata are committed together by the database trigger.
 
     // Send email notification to form owner if enabled
     try {
       const notifyOnResponse = form.settings?.notify_on_response !== false
-      if (notifyOnResponse && form.user_id) {
+      if (notifyOnResponse && form.user_id && process.env.RESEND_API_KEY) {
         // Fetch form owner's email
         const serviceRoleKey =
           process.env.SUPABASE_SERVICE_ROLE_KEY ||
@@ -316,10 +239,10 @@ export async function POST(
           if (userData?.user?.email) {
             ownerEmail = userData.user.email
           } else if (userError) {
-            console.error("Error fetching user email via getUserById:", userError)
+            console.error("Request operation failed")
           }
-        } catch (adminErr) {
-          console.error("Exception fetching form owner user via admin:", adminErr)
+        } catch {
+          console.error("Request operation failed")
         }
 
         // Fallback to org_profiles contact_email if getUserById didn't yield an email
@@ -333,8 +256,8 @@ export async function POST(
             if (profile?.contact_email) {
               ownerEmail = profile.contact_email
             }
-          } catch (profErr) {
-            console.error("Error fetching profile contact_email fallback:", profErr)
+          } catch {
+            console.error("Request operation failed")
           }
         }
 
@@ -368,7 +291,7 @@ export async function POST(
             }
           }
 
-          const origin = new URL(req.url).origin
+          const origin = process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL).origin : new URL(req.url).origin
           const responseUrl = `${origin}/dashboard/forms/${form.id}/responses`
           const submittedAt = formatDateTimeDDMMYYYY(new Date())
 
@@ -379,24 +302,24 @@ export async function POST(
             responseUrl,
           })
 
-          const emailResult = await resend.emails.send({
-            from: "FormSetu <onboarding@resend.dev>",
+          await resend.emails.send({
+            from: process.env.RESEND_FROM_EMAIL?.trim() || "FormSetu <onboarding@resend.dev>",
             to: [ownerEmail],
             subject: `New response to "${form.title || "Untitled Form"}"`,
             html,
           })
-          console.log("Email notification sent successfully:", emailResult)
+
         } else {
-          console.warn("Could not find owner email for form submission notification:", form.user_id)
+          console.warn("Request operation failed")
         }
       }
-    } catch (emailErr) {
-      console.error("Failed to send response notification email:", emailErr)
+    } catch {
+      console.error("Request operation failed")
     }
 
     // Send confirmation email to respondent if verified email is present
-    const targetRespondentEmail = verifiedRespondentEmail || (typeof respondent_email === "string" ? respondent_email.trim() : null)
-    if (targetRespondentEmail) {
+    const targetRespondentEmail = verifiedRespondentEmail
+    if (targetRespondentEmail && process.env.RESEND_API_KEY) {
       try {
         const { data: formQuestions } = await supabase
           .from("questions")
@@ -434,15 +357,15 @@ export async function POST(
           answersSummary: allAnswersSummary,
         })
 
-        const respEmailResult = await resend.emails.send({
-          from: "FormSetu <onboarding@resend.dev>",
+        await resend.emails.send({
+          from: process.env.RESEND_FROM_EMAIL?.trim() || "FormSetu <onboarding@resend.dev>",
           to: [targetRespondentEmail],
           subject: `Your response to "${form.title || "Untitled Form"}" has been recorded`,
           html: respondentHtml,
         })
-        console.log("Respondent confirmation email sent successfully:", respEmailResult)
-      } catch (respEmailErr) {
-        console.error("Failed to send respondent confirmation email:", respEmailErr)
+
+      } catch {
+        console.error("Request operation failed")
       }
     }
 
@@ -470,78 +393,39 @@ export async function POST(
           })
 
         if (!certUploadErr) {
-          const { data: publicUrlData } = adminSupabase.storage
-            .from("certificates")
-            .getPublicUrl(storagePath)
-          certificateUrl = publicUrlData?.publicUrl || null
-          if (certificateUrl) {
-            metadata.certificateUrl = certificateUrl
-            await adminSupabase
-              .from("responses")
-              .update({ metadata })
-              .eq("id", response.id)
+          const linked = await adminSupabase.rpc("formsetu_attach_certificate", { p_response_id: response.id, p_path: storagePath })
+          if (!linked.error && linked.data) {
+            metadata.certificate_path = storagePath
+            certificateUrl = await certificateDownload(adminSupabase, form.id, response.id, metadata)
           }
         }
-      } catch (certErr) {
-        console.error("Failed to generate/upload certificate PDF:", certErr)
+      } catch {
+        console.error("Request operation failed")
       }
     }
 
     // 13. Generic Webhook POST
     if (form.settings?.webhookUrl) {
       try {
-        fetch(form.settings.webhookUrl, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(form.settings.webhookSecret ? { "X-FormSetu-Webhook-Secret": form.settings.webhookSecret } : {}),
-          },
-          body: JSON.stringify({
-            event: "form_response.submitted",
-            form_id: form.id,
-            form_title: form.title,
-            response_id: response?.id,
-            submitted_at: new Date().toISOString(),
-            answers,
-            metadata,
-          }),
-        }).catch((wErr) => console.warn("Webhook dispatch error:", wErr))
-      } catch (wErr) {
-        console.warn("Webhook trigger error:", wErr)
+        await dispatchWebhook(form.settings.webhookUrl, {
+          event: "form_response.submitted", form_id: form.id, response_id: response.id,
+          form_title: form.title, submitted_at: new Date().toISOString(),
+          answers, metadata,
+        }, form.settings.webhookSecret)
+      } catch {
+        console.warn("Request operation failed")
       }
     }
 
     // 18. Slot booking lock
-    try {
-      const bookedSlots = form.settings?.bookedSlots || []
-      let slotModified = false
-      for (const [qId, val] of Object.entries(answers)) {
-        if (val && typeof val === "object" && (val as any).slot && (val as any).date) {
-          bookedSlots.push({
-            questionId: qId,
-            date: (val as any).date,
-            slot: (val as any).slot,
-            responseId: response?.id,
-            bookedAt: Date.now(),
-          })
-          slotModified = true
-        }
-      }
-      if (slotModified) {
-        const updatedSettings = { ...form.settings, bookedSlots }
-        await adminSupabase.from("forms").update({ settings: updatedSettings }).eq("id", form.id)
-      }
-    } catch (slotErr) {
-      console.error("Error locking booked slot:", slotErr)
-    }
 
     // 20. Approval Workflow Initiation
-    if (form.settings?.approvalWorkflow?.enabled && response?.id) {
+    if (form.settings?.approvalWorkflow?.enabled && response?.id && process.env.RESEND_API_KEY) {
       try {
         const stages = form.settings.approvalWorkflow.stages || []
         const stage1 = stages[0]
         if (stage1 && stage1.approverEmail) {
-          const origin = new URL(req.url).origin
+          const origin = process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL).origin : new URL(req.url).origin
           const approveToken = createApprovalToken({
             responseId: response.id,
             formId: form.id,
@@ -557,21 +441,14 @@ export async function POST(
             action: "reject",
           })
 
-          metadata.approvals = {
-            status: "pending",
-            currentStage: 1,
-            history: [],
-          }
-          await adminSupabase.from("responses").update({ metadata }).eq("id", response.id)
-
           await resend.emails.send({
-            from: "FormSetu Approvals <onboarding@resend.dev>",
+            from: process.env.RESEND_FROM_EMAIL?.trim() || "FormSetu Approvals <onboarding@resend.dev>",
             to: [stage1.approverEmail],
             subject: `Action Required: Stage 1 Approval for "${form.title}"`,
             html: `
               <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e2e8f0; border-radius: 8px;">
                 <h2 style="color: #0f172a;">New Submission Awaiting Your Approval</h2>
-                <p>A new response has been submitted for <strong>${form.title}</strong>.</p>
+                <p>A new response has been submitted for <strong>${escapeHtml(form.title)}</strong>.</p>
                 <div style="margin: 24px 0;">
                   <a href="${origin}/api/approvals/${approveToken}?action=approve" style="background-color: #10b981; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold; margin-right: 12px; display: inline-block;">Approve</a>
                   <a href="${origin}/api/approvals/${rejectToken}?action=reject" style="background-color: #ef4444; color: white; padding: 10px 20px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Reject</a>
@@ -580,8 +457,8 @@ export async function POST(
             `,
           })
         }
-      } catch (apprErr) {
-        console.error("Error triggering approval workflow:", apprErr)
+      } catch {
+        console.error("Request operation failed")
       }
     }
 
@@ -593,8 +470,10 @@ export async function POST(
     })
 
 
-  } catch (error: any) {
-    console.error("Server error submitting form:", error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  } catch (caughtError) {
+    const error = caughtError instanceof Error ? caughtError : new Error("Operation failed")
+    if (error instanceof SyntaxError) return NextResponse.json({ error: "Invalid JSON" }, { status: 400 })
+    console.error("Request operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }

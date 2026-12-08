@@ -67,13 +67,14 @@ export async function POST(req: Request) {
       .single()
 
     if (insertError) {
-      console.error("Error creating question:", insertError)
+      console.error("Request operation failed")
       return NextResponse.json({ error: insertError.message }, { status: 500 })
     }
 
     return NextResponse.json(newQuestion)
-  } catch (error: any) {
-    console.error("Server error creating question:", error)
-    return NextResponse.json({ error: error.message }, { status: 500 })
+  } catch  {
+    
+    console.error("Request operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }

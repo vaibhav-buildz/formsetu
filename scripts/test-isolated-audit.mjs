@@ -20,7 +20,7 @@ await writeFile(fonts, `module.exports = ${JSON.stringify({
 })}\n`)
 
 const app = 'http://localhost:3000'
-const supabase = 'http://127.0.0.1:54321'
+const supabase = 'http://127.0.0.1:54331'
 const formId = '10000000-0000-4000-8000-000000000001'
 const questionId = '20000000-0000-4000-8000-000000000001'
 const ownerId = '30000000-0000-4000-8000-000000000001'
@@ -36,6 +36,14 @@ const fixture = createServer(async (req, res) => {
     res.end(JSON.stringify(body))
   }
   switch (url.pathname) {
+    case '/rest/v1/rpc/formsetu_insert_response': {
+      if (failInsert) return send(503, { message: 'Fixture response store unavailable' })
+      let input = ''
+      for await (const chunk of req) input += chunk
+      const row = { ...JSON.parse(input).p_row, id: crypto.randomUUID(), submitted_at: new Date().toISOString() }
+      responses.push(row)
+      return send(200, row)
+    }
     case `/auth/v1/admin/users/${ownerId}`:
       return send(200, { user: { id: ownerId, aud: 'authenticated' } })
     case '/rest/v1/forms': {
@@ -144,7 +152,7 @@ try {
   const portCheck = createServer()
   await new Promise((ready, reject) => portCheck.once('error', reject).listen(3000, '127.0.0.1', ready))
   await new Promise(ready => portCheck.close(ready))
-  await new Promise((ready, reject) => fixture.once('error', reject).listen(54321, '127.0.0.1', ready))
+  await new Promise((ready, reject) => fixture.once('error', reject).listen(54331, '127.0.0.1', ready))
   await check('Build with offline font fixture', async () => {
     const { exit } = command('build-offline', [next, 'build', '--webpack'])
     assert.equal(await exit, 0)
@@ -158,15 +166,15 @@ try {
   const id = '10000000-0000-4000-8000-000000000099'
   const cases = [
     ['POST', '/api/ai/audit', 400, {}], ['POST', '/api/ai/generate-form', 401, {}],
-    ['POST', '/api/ai/suggest-fields', 200, {}], ['GET', '/api/approvals/not-a-token', 400],
+    ['POST', '/api/ai/suggest-fields', 401, {}], ['GET', '/api/approvals/not-a-token', 400],
     ['GET', '/api/files/signed-url', 400], ['POST', '/api/files/signed-url', 400, {}],
-    ['GET', `/api/forms/${id}/ai-summary`, 404], ['POST', `/api/forms/${id}/analytics/event`, 400, {}],
-    ['GET', `/api/forms/${id}/analytics`, 404], ['POST', `/api/forms/${id}/duplicate`, 401, {}],
+    ['GET', `/api/forms/${id}/ai-summary`, 401], ['POST', `/api/forms/${id}/analytics/event`, 400, {}],
+    ['GET', `/api/forms/${id}/analytics`, 401], ['POST', `/api/forms/${id}/duplicate`, 401, {}],
     ['PATCH', `/api/forms/${id}`, 401, {}], ['DELETE', `/api/forms/${id}`, 401],
     ['POST', `/api/forms/${id}/send-otp`, 404, {}], ['GET', `/api/forms/${id}/slots`, 200],
     ['POST', `/api/forms/${id}/submit`, 404, {}], ['POST', `/api/forms/${id}/verify-otp`, 404, {}],
     ['POST', `/api/forms/${id}/verify-password`, 404, {}], ['POST', '/api/forms/create', 401, {}],
-    ['POST', '/api/forms/template', 401, {}], ['GET', '/api/portal/submissions', 400],
+    ['POST', '/api/forms/template', 401, {}], ['GET', '/api/portal/submissions', 401],
     ['PATCH', `/api/questions/${id}`, 401, {}], ['DELETE', `/api/questions/${id}`, 401],
     ['POST', '/api/questions/create', 401, {}], ['POST', '/api/questions/reorder', 401, {}],
     ['POST', '/api/user/delete', 401, {}], ['GET', `/api/v1/forms/${id}/submissions`, 401],
@@ -187,7 +195,7 @@ try {
       if (path.includes('/approvals/')) assert.match(data, /Invalid or Expired Approval Link/)
       if (path === '/auth/callback') assert.match(headers.get('location'), /\/login\?error=auth_failed$/)
       if (path.endsWith('/slots')) assert.deepEqual(data, { bookedSlots: [] })
-      if (path.endsWith('/suggest-fields')) assert.deepEqual(data, { suggestions: [] })
+      if (path.endsWith('/suggest-fields') && status === 200) assert.deepEqual(data, { suggestions: [] })
       return { status }
     })
   }
@@ -196,7 +204,7 @@ try {
     const body = { answers: { [questionId]: 'Synthetic retry' } }
     failInsert = true
     try {
-      assert.equal((await request('POST', `/api/forms/${form.slug}/submit`, body)).status, 500)
+      assert.equal((await request('POST', `/api/forms/${form.slug}/submit`, body)).status, 503)
       assert.equal(responses.length, 0)
     } finally {
       failInsert = false
@@ -248,7 +256,7 @@ try {
     for (const path of routes) {
       await check(`UI ${width}px ${path}`, async () => {
         const response = await page.goto(`${app}${path}`, { waitUntil: 'networkidle' })
-        assert.equal(response.status(), 200)
+        assert.equal(response.status(), path === '/f/not-a-fixture' ? 404 : 200)
         const info = await page.evaluate(() => ({
           heading: document.querySelector('h1')?.innerText,
           title: document.title,
@@ -261,6 +269,10 @@ try {
         assert.ok(info.overflow <= 1, `Horizontal overflow ${info.overflow}px`)
         if (path === '/f/not-a-fixture') assert.equal(info.heading, 'Form Not Available')
         if (path === '/dashboard' || path.startsWith('/dashboard/forms/')) assert.equal(info.page, '/login')
+        if (width === 375 && path === '/f/audit-fixture') {
+          await page.waitForFunction(async () => Boolean((await navigator.serviceWorker.getRegistration())?.active), null, { timeout: 10000 })
+          assert.deepEqual(await page.evaluate(() => caches.keys()), [], 'Service worker must not cache private pages or response data')
+        }
         return info
       })
     }
@@ -278,12 +290,14 @@ try {
         await page.getByRole('link', { name: /sign up/i }).click()
         await page.waitForURL('**/signup')
       })
-      await check('UI portal empty state with synthetic email', async () => {
+      await check('UI portal rejects unauthenticated lookup with synthetic email', async () => {
         await page.goto(`${app}/portal`, { waitUntil: 'networkidle' })
         await waitForFormHydration(page)
         await page.locator('input[type=email]').fill('audit-empty@example.invalid')
+        const denied = page.waitForResponse(response => response.url().includes('/api/portal/submissions'))
         await page.locator('button[type=submit]').click()
-        await page.getByText(/no submissions found/i).first().waitFor()
+        assert.equal((await denied).status(), 401)
+        await page.getByText(/authentication required/i).first().waitFor()
       })
       await check('UI public required question, submit and refresh', async () => {
         await page.goto(`${app}/f/${form.slug}`, { waitUntil: 'networkidle' })
@@ -340,6 +354,12 @@ try {
   page = await withoutScript.newPage()
   await check('UI native login fallback protects synthetic credentials', async () => {
     await page.goto(`${app}/login`)
+    if (!(await page.getByLabel('Email').count())) {
+      assert.match(await page.locator('body').innerText(), /Enable JavaScript to sign in securely\./)
+      assert.equal(await page.locator('input[type=password]').count(), 0)
+      assert.equal(new URL(page.url()).searchParams.has('password'), false)
+      return
+    }
     await page.getByLabel('Email').fill('audit-login@example.invalid')
     await page.getByLabel('Password', { exact: true }).fill('synthetic-only')
     await Promise.all([page.waitForURL(url => url.search.length > 0, { timeout: 4000 }).catch(() => {}), page.getByRole('button', { name: 'Log in', exact: true }).click()])

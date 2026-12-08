@@ -1,53 +1,23 @@
 import { NextResponse } from "next/server"
-import { createClient as createSupabaseAdminClient } from "@supabase/supabase-js"
+import { createClient } from "@supabase/supabase-js"
+import { z } from "zod"
 
-export async function POST(
-  request: Request,
-  props: { params: Promise<{ id: string }> }
-) {
-  try {
-    const { id: formId } = await props.params
-    const body = await request.json()
-    const { eventType, questionId } = body
+const eventSchema = z.object({
+  eventType: z.enum(["question_viewed", "question_answered", "question_abandoned"]),
+  questionId: z.uuid(),
+})
 
-    if (!eventType || !questionId) {
-      return NextResponse.json({ ok: true })
-    }
-
-    const admin = createSupabaseAdminClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!
-    )
-
-    const { data: form } = await admin
-      .from("forms")
-      .select("settings")
-      .eq("id", formId)
-      .single()
-
-    if (form) {
-      const settings = form.settings || {}
-      const analytics = settings.analytics || { questions: {}, totalViews: 0, totalStarts: 0 }
-
-      if (!analytics.questions[questionId]) {
-        analytics.questions[questionId] = { views: 0, answers: 0, drops: 0 }
-      }
-
-      if (eventType === "question_viewed") {
-        analytics.questions[questionId].views = (analytics.questions[questionId].views || 0) + 1
-      } else if (eventType === "question_answered") {
-        analytics.questions[questionId].answers = (analytics.questions[questionId].answers || 0) + 1
-      } else if (eventType === "question_abandoned") {
-        analytics.questions[questionId].drops = (analytics.questions[questionId].drops || 0) + 1
-      }
-
-      settings.analytics = analytics
-      await admin.from("forms").update({ settings }).eq("id", formId)
-    }
-
-    return NextResponse.json({ ok: true })
-  } catch (err) {
-    console.error("Analytics event error:", err)
-    return NextResponse.json({ ok: false }, { status: 500 })
+export async function POST(request: Request, props: { params: Promise<{ id: string }> }) {
+  const { id } = await props.params
+  const input = eventSchema.safeParse(await request.json().catch(() => null))
+  if (!z.uuid().safeParse(id).success || !input.success) {
+    return NextResponse.json({ error: "Invalid analytics event" }, { status: 400 })
   }
+  const admin = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!)
+  const { data, error } = await admin.rpc("formsetu_record_event", {
+    p_form_id: id, p_question_id: input.data.questionId, p_event: input.data.eventType,
+  })
+  if (error) return NextResponse.json({ error: "Unable to record event" }, { status: 503 })
+  if (!data) return NextResponse.json({ error: "Form or question not found" }, { status: 404 })
+  return NextResponse.json({ ok: true })
 }

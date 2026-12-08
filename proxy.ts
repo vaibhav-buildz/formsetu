@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr"
 import { NextResponse, type NextRequest } from "next/server"
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   let response = NextResponse.next({
     request: {
       headers: request.headers,
@@ -9,6 +9,14 @@ export async function middleware(request: NextRequest) {
   })
 
   const pathname = request.nextUrl.pathname
+  if (pathname.startsWith("/api/")) {
+    const origin = request.headers.get("origin")
+    const appOrigin = process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL).origin : request.nextUrl.origin
+    if (!["GET", "HEAD", "OPTIONS"].includes(request.method) && origin && origin !== appOrigin) {
+      return NextResponse.json({ error: "Cross-origin mutation denied" }, { status: 403 })
+    }
+    return response
+  }
 
   // Allow auth callback to pass through without session check
   if (pathname.startsWith("/auth/callback")) {
@@ -43,17 +51,15 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser()
 
   if (pathname.startsWith("/dashboard") && !user) {
-    // TEMPORARY BYPASS FOR BUG SWEEP
-    // const url = request.nextUrl.clone()
-    // url.pathname = "/login"
-    // return NextResponse.redirect(url)
+    const url = request.nextUrl.clone()
+    url.pathname = "/login"
+    return NextResponse.redirect(url)
   }
 
   if ((pathname === "/login" || pathname === "/signup" || pathname === "/forgot-password") && user) {
-    // TEMPORARY BYPASS FOR BUG SWEEP
-    // const url = request.nextUrl.clone()
-    // url.pathname = "/dashboard"
-    // return NextResponse.redirect(url)
+    const url = request.nextUrl.clone()
+    url.pathname = "/dashboard"
+    return NextResponse.redirect(url)
   }
 
   return response
@@ -61,6 +67,7 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/api/:path*",
     "/dashboard/:path*",
     "/login",
     "/signup",

@@ -1,3 +1,4 @@
+import { certificateDownload } from "@/lib/certificate-access"
 import { NextRequest, NextResponse } from "next/server"
 import { createServerClient } from "@supabase/ssr"
 import { cookies } from "next/headers"
@@ -12,7 +13,8 @@ const supabaseAdmin = createSupabaseAdminClient(
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url)
-    let email = searchParams.get("email")?.trim().toLowerCase()
+    const requestedEmail = searchParams.get("email")?.trim().toLowerCase()
+    let email: string | undefined
 
     // Also check authenticated user session if email not provided
     if (!email) {
@@ -45,12 +47,15 @@ export async function GET(req: NextRequest) {
 
     if (!email) {
       return NextResponse.json(
-        { error: "Email address is required to look up your submissions." },
-        { status: 400 }
+        { error: "Authentication required to look up your submissions." },
+        { status: 401 }
       )
     }
 
-    // Query responses where respondent_email = email
+    if (requestedEmail && requestedEmail !== email) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 })
+    }
+    // Query only the authenticated respondent's records.
     const { data: responses, error } = await supabaseAdmin
       .from("responses")
       .select(`
@@ -63,19 +68,22 @@ export async function GET(req: NextRequest) {
         forms:form_id (
           id,
           title,
-          slug,
-          settings
+          slug
         )
       `)
       .eq("respondent_email", email)
       .order("submitted_at", { ascending: false })
 
     if (error) {
-      console.error("Portal fetch error:", error)
-      return NextResponse.json({ error: error.message }, { status: 500 })
+      console.error("Request operation failed")
+      return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
     }
 
-    const formatted = (responses || []).map((r: any) => {
+    const formatted = await Promise.all((responses || []).map(async (r: {
+      id: string; form_id: string; submitted_at: string; answers: Record<string, unknown> | null;
+      metadata: { approvals?: { status?: string }; approval_status?: string; certificate_path?: string; certificateUrl?: string; certificate_url?: string; personaReport?: string; persona_report?: string } | null;
+      forms: { title: string; slug: string } | { title: string; slug: string }[] | null;
+    }) => {
       const formInfo = Array.isArray(r.forms) ? r.forms[0] : r.forms
       const metadata = r.metadata || {}
       return {
@@ -84,16 +92,16 @@ export async function GET(req: NextRequest) {
         formTitle: formInfo?.title || "Untitled Form",
         formSlug: formInfo?.slug,
         createdAt: r.submitted_at,
-        status: metadata.approval_status || "submitted",
-        certificateUrl: metadata.certificate_url || null,
-        personaReport: metadata.persona_report || null,
+        status: metadata.approvals?.status || metadata.approval_status || "submitted",
+        certificateUrl: await certificateDownload(supabaseAdmin, r.form_id, r.id, metadata),
+        personaReport: metadata.personaReport || metadata.persona_report || null,
         answersCount: Object.keys(r.answers || {}).length,
       }
-    })
+    }))
 
     return NextResponse.json({ email, submissions: formatted })
-  } catch (err: any) {
-    console.error("Portal API exception:", err)
-    return NextResponse.json({ error: err.message }, { status: 500 })
+  } catch {
+    console.error("Request operation failed")
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
   }
 }

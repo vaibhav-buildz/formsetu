@@ -1,13 +1,9 @@
-# ERROR HANDLING REPORT
+# Error handling verification
 
-Local malformed JSON checks found 500 on audit and submit and 200 on suggestions. A missing analytics event produced 200. A 256 KiB bad audit body returned 400 against the audit’s proposed 413 contract. The synthetic REST 503 produced an app 500, and retry saved one row. Authentication 401, unknown fixture 404, and unsupported method 405 were exercised.
+Verified 5 December 2026 (Asia/Calcutta), branch `remediation-production-readiness`.
 
-| Status or scenario | Verification |
-| --- | --- |
-| 400, 401, 404, 405, 500 | Executed locally |
-| 413 | Audit acceptance check failed with 400 |
-| 403, 409, 422, 429 | Blocked for applicable authenticated/provider data paths |
-| 502, 503, 504 | No app or production gateway failure injected. Fixture store 503 only |
-| Timeout, concurrent writes, duplicates, stale sessions, Unicode and interrupted upload | Partial coverage only. Bounded concurrency covered read-only validation and reconnect covered the public queue. Remaining scenario-level coverage is blocked by fixture gaps or missing isolated services |
+Malformed inputs, unauthorized sessions, inaccessible resources, stale/consumed approvals, booking/quota contention and OTP rate limits retain regression coverage. Logs no longer expose OTPs/responses/provider error objects in the candidate.
 
-[Local case data](../../coverage/formsetu-audit/follow-up/results.json)
+Migration 10 removes anonymous table privileges: raw reads must fail with SQLSTATE 42501 and null data. Authenticated non-owners must receive zero rows without errors. The database tests now assert both explicitly. Storage tests reject unauthorized/missing resources with 400/401/403/404, require 415 for unsupported image MIME, and never count a 5xx as a correct authorization denial.
+
+The final full regression, lint and types passed. Production Preview build failure is the confirmed missing Supabase URL; legacy production portal 400 is an old contract, not a candidate pass. Hosted recovery, provider delivery and Auth URL acceptance remain release gates.
