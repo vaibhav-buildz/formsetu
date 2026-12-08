@@ -17,9 +17,15 @@ export async function buildReleaseBridge() {
   const atomic = await reviewed('202612040001')
   const submission = atomic.match(/create or replace function public\.formsetu_insert_response\([\s\S]*?end \$\$;/)
   assert.ok(submission)
-  const searchPath = 'set search_path = public, pg_temp as $$'
-  assert.ok(submission[0].includes(searchPath))
-  const markedSubmission = submission[0].replace(searchPath, () => "set search_path = public, pg_temp set formsetu.bridge_submission = 'on' as $$")
+  const insert = /  insert into public\.responses\(form_id, answers, metadata, respondent_email\)[\s\S]*?returning \* into result;/
+  assert.match(submission[0], insert)
+  const markedSubmission = submission[0].replace(insert, statement => `  declare
+    previous_marker text := current_setting('formsetu.bridge_submission', true);
+  begin
+    perform set_config('formsetu.bridge_submission', 'on', true);
+${statement}
+    perform set_config('formsetu.bridge_submission', coalesce(previous_marker, 'off'), true);
+  end;`)
   const guarded = (sql, trigger) => {
     const clause = `for each row execute function public.${trigger}()`
     assert.ok(sql.includes(clause))

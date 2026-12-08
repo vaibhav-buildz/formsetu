@@ -32,7 +32,7 @@ async function verifyBridge(stage, legacyWrites = false) {
   const row = JSON.stringify({ form_id: id, answers: { [booking]: slot, [attachment]: file }, metadata: {} })
   return sql(`begin; set local role service_role;
    do $test$ begin perform public.formsetu_insert_response('${row}'::jsonb,'${key}');
-     raise notice 'accepted';
+     if current_setting('formsetu.bridge_submission',true) = 'on' then raise exception 'Bridge marker leaked'; end if;
    exception when unique_violation then
      if sqlerrm <> 'Booking unavailable' then raise; end if;
    when invalid_parameter_value then
