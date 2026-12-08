@@ -5,6 +5,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { createClient } from '@supabase/supabase-js'
+import { buildReleaseBridge } from './build-release-bridge.mjs'
 const config = JSON.parse(await readFile('coverage/formsetu-audit/supabase-local-env.json','utf8'))
 assert.equal(new URL(config.API_URL).hostname,'127.0.0.1'); assert.equal(new URL(config.API_URL).port,'54321')
 const docker = process.env.FORMSETU_DOCKER_PATH || (process.platform === 'win32' ? 'C:/Program Files/Docker/Docker/resources/bin/docker.exe' : 'docker')
@@ -21,6 +22,39 @@ const sql = query => command(['exec',container,'psql','-X','-qAt','-U','supabase
 const as = (role,id,query) => sql(`begin; set local role ${role}; set local request.jwt.claim.sub='${id}'; ${query}; rollback;`)
 const scalar = async query => (await sql(query)).trim()
 const form = randomUUID(), question = randomUUID(), response = randomUUID()
+async function verifyBridge(stage, legacyWrites = false) {
+ const id = randomUUID(), booking = randomUUID(), attachment = randomUUID()
+ const path = `${id}/fixture.txt`
+ await sql(`insert into public.forms(id,user_id,title,slug,status) values('${id}','${users[0]}','Bridge fixture','${id}','published');
+ insert into public.questions(id,form_id,title,type,position) values('${booking}','${id}','Booking','slot_booking',0),('${attachment}','${id}','Attachment','file_upload',1);
+ insert into storage.objects(bucket_id,name,metadata) values('response-files','${path}','{"size":42}');`)
+ const submit = (slot, file, key) => {
+  const row = JSON.stringify({ form_id: id, answers: { [booking]: slot, [attachment]: file }, metadata: {} })
+  return sql(`begin; set local role service_role;
+   do $test$ begin perform public.formsetu_insert_response('${row}'::jsonb,'${key}');
+     raise notice 'accepted';
+   exception when unique_violation then
+     if sqlerrm <> 'Booking unavailable' then raise; end if;
+   when invalid_parameter_value then
+     if sqlerrm <> 'Upload not found' then raise; end if;
+   end $test$; commit;`)
+ }
+ await Promise.all([submit('2030-01-01 09:00',path,randomUUID()),submit('2030-01-01 09:00',path,randomUUID())])
+ await submit('2030-01-01 10:00',`${id}/missing.txt`,randomUUID())
+ assert.equal(await scalar(`select count(*) from public.responses where form_id='${id}'`),'1')
+ assert.equal(await scalar(`select count(*) from public.formsetu_submission_keys where form_id='${id}'`),'1')
+ assert.equal(await scalar(`select count(*) from public.file_uploads f join public.responses r on r.id=f.response_id where r.form_id='${id}' and f.storage_path='${path}' and f.file_size=42`),'1')
+  if (legacyWrites) {
+   const legacyId = randomUUID()
+   const answers = JSON.stringify({ [attachment]: path })
+   assert.equal((await as('service_role',users[0],`
+    insert into public.responses(id,form_id,answers,metadata) values('${legacyId}','${id}','${answers}','{}');
+    insert into public.file_uploads(response_id,question_id,storage_path) values('${legacyId}','${attachment}','${path}');
+    select count(*) from public.file_uploads where response_id='${legacyId}'
+   `)).trim(),'1')
+  }
+ results.push({ name: `${stage}: concurrent booking, attachment integrity and missing-file rollback`,status: 'PASS' })
+}
 try {
  for (let i=0;i<2;i++) {
   const result = await client.auth.admin.createUser({ email: `schema-${randomUUID()}@example.invalid`,password: randomUUID(),email_confirm: true })
@@ -74,7 +108,14 @@ try {
  `)).trim(),'1')
  assert.equal(await scalar("select count(*) from pg_trigger where tgrelid='public.responses'::regclass and tgname in ('formsetu_booking_guard','formsetu_upload_links');"),'0')
  results.push({ name: 'Four-file expansion preserves legacy policies, grants, buckets and submission path',status: 'PASS',migrationCount: expansion.length })
+ await sql(await buildReleaseBridge())
+ assert.deepEqual(JSON.parse(await sql(legacySurface)), beforeExpand)
+ await verifyBridge('Stage 1 with bridge', true)
+ assert.equal((await as('authenticated',users[0],`select public.formsetu_save_snapshot('${form}','{"title":"Bridge draft"}','[{"id":"${question}","type":"short_text"}]',false)->>'status'`)).trim(),'draft')
+ await sql(`insert into storage.objects(bucket_id,name,metadata) values('certificates','${form}/${response}.pdf','{}');`)
+ assert.equal((await as('service_role',users[0],`select public.formsetu_attach_certificate('${response}','${form}/${response}.pdf')`)).trim(),'t')
  for (const name of migrations.slice(expansion.length)) await apply(name)
+ await verifyBridge('Final schema after bridge')
  assert.equal(await scalar("select has_table_privilege('anon','public.forms','select') or has_table_privilege('authenticated','public.email_otp_verifications','select') or has_table_privilege('anon','public.responses','insert');"),'f')
  assert.equal((await as('authenticated',users[0],`select count(*) from public.forms where id='${form}'`)).trim(),'1')
  assert.equal((await as('authenticated',users[1],`select count(*) from public.forms where id='${form}'`)).trim(),'0')
@@ -101,7 +142,6 @@ try {
  assert.equal((await as('service_role',users[0],`select (public.formsetu_insert_response('${responseJSON}'::jsonb,'${randomUUID()}')->>'form_id')='${form}'`)).trim(),'t')
  assert.equal((await as('service_role',users[0],`select public.formsetu_record_event('${form}','${question}','question_viewed')`)).trim(),'t')
  assert.equal((await as('service_role',users[0],`select public.formsetu_take_rate_limit('fixture-${suffix}',3,600)`)).trim(),'t')
- await sql(`insert into storage.objects(bucket_id,name,metadata) values('certificates','${form}/${response}.pdf','{}');`)
  assert.equal((await as('service_role',users[0],`select public.formsetu_attach_certificate('${response}','${form}/${response}.pdf')`)).trim(),'t')
  results.push({ name: 'All seven RPCs execute under intended roles on the actual production table contract',status: 'PASS' })
  const catalog = JSON.parse(await sql(await readFile('supabase/tests/release-catalog.sql','utf8')))
