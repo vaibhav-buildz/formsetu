@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { createServerClient } from "@supabase/ssr"
+import { createClient } from "@supabase/supabase-js"
 
 export async function GET(
   request: NextRequest,
@@ -15,35 +15,32 @@ export async function GET(
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) return NextResponse.json({ error: "Invalid date" }, { status: 400 })
 
-    const serviceRoleKey =
-      process.env.SUPABASE_SERVICE_ROLE_KEY ||
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+    if (!serviceRoleKey) return NextResponse.json({ error: "Unable to load booking availability" }, { status: 503 })
 
-    const adminSupabase = createServerClient(
+    const adminSupabase = createClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      serviceRoleKey!,
-      {
-        cookies: {
-          getAll() { return [] },
-          setAll() {},
-        },
-      }
+      serviceRoleKey,
+      { auth: { persistSession: false, autoRefreshToken: false } },
     )
 
     // Resolve form ID if slug was passed
     let query = adminSupabase
       .from("forms")
-      .select("id, settings")
+      .select("id")
       .eq("status", "published")
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(formIdOrSlug)
     query = query.eq(isUuid ? "id" : "slug", formIdOrSlug)
-    const { data: form } = await query.maybeSingle()
+    const { data: form, error: formError } = await query.maybeSingle()
+    if (formError) return NextResponse.json({ error: "Unable to load booking availability" }, { status: 503 })
 
     if (!form) {
       return NextResponse.json({ bookedSlots: [] })
     }
 
-    const { data: questions, error: questionError } = await adminSupabase.from("questions").select("id").eq("form_id", form.id).eq("type", "slot_booking")
+    const questionId = searchParams.get("questionId")
+    const questionQuery = adminSupabase.from("questions").select("id").eq("form_id", form.id).eq("type", "slot_booking")
+    const { data: questions, error: questionError } = await (questionId ? questionQuery.eq("id", questionId) : questionQuery)
     if (questionError) return NextResponse.json({ error: "Unable to load booking availability" }, { status: 503 })
     if (!questions?.length) return NextResponse.json({ bookedSlots: [] })
     // Only booking answers can contribute to public availability.
@@ -52,9 +49,7 @@ export async function GET(
       .select("answers")
       .eq("form_id", form.id)
 
-    if (error || !responses) {
-      return NextResponse.json({ bookedSlots: [] })
-    }
+    if (error || !responses) return NextResponse.json({ error: "Unable to load booking availability" }, { status: 503 })
 
     const bookedSlots: string[] = []
 
@@ -74,6 +69,6 @@ export async function GET(
     return NextResponse.json({ bookedSlots })
   } catch {
     console.error("Request operation failed")
-    return NextResponse.json({ bookedSlots: [] })
+    return NextResponse.json({ error: "Unable to load booking availability" }, { status: 503 })
   }
 }
