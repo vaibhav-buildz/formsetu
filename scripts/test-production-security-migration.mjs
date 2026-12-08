@@ -6,6 +6,7 @@ import { promisify } from 'node:util'
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 import { createClient } from '@supabase/supabase-js'
 import { buildReleaseBridge } from './build-release-bridge.mjs'
+import { buildCutoverGuard } from './build-cutover-guard.mjs'
 const config = JSON.parse(await readFile('coverage/formsetu-audit/supabase-local-env.json','utf8'))
 assert.equal(new URL(config.API_URL).hostname,'127.0.0.1'); assert.equal(new URL(config.API_URL).port,'54321')
 const docker = process.env.FORMSETU_DOCKER_PATH || (process.platform === 'win32' ? 'C:/Program Files/Docker/Docker/resources/bin/docker.exe' : 'docker')
@@ -111,10 +112,31 @@ try {
  await sql(await buildReleaseBridge())
  assert.deepEqual(JSON.parse(await sql(legacySurface)), beforeExpand)
  await verifyBridge('Stage 1 with bridge', true)
+ await sql(buildCutoverGuard('enable'))
+ await sql(`begin; set local session authorization postgres;
+  update public.responses set metadata=metadata where false;
+  update storage.objects set metadata=metadata where false;
+  set local role service_role;
+  do $$ begin
+    update public.responses set metadata=metadata where false;
+    raise exception 'Service role bypassed write guard';
+  exception when object_not_in_prerequisite_state then
+    if sqlerrm <> 'FormSetu maintenance in progress' then raise; end if;
+  end $$; rollback;`)
+ await sql(buildCutoverGuard('disable'))
+ assert.equal(await scalar("select count(*) from pg_trigger where tgname='formsetu_cutover_write_guard'"),'0')
+ assert.deepEqual(JSON.parse(await sql(legacySurface)), beforeExpand)
+ results.push({ name: 'Cutover guard blocks service writes, allows migration administration, and restores original ACLs',status: 'PASS' })
  assert.equal((await as('authenticated',users[0],`select public.formsetu_save_snapshot('${form}','{"title":"Bridge draft"}','[{"id":"${question}","type":"short_text"}]',false)->>'status'`)).trim(),'draft')
  await sql(`insert into storage.objects(bucket_id,name,metadata) values('certificates','${form}/${response}.pdf','{}');`)
  assert.equal((await as('service_role',users[0],`select public.formsetu_attach_certificate('${response}','${form}/${response}.pdf')`)).trim(),'t')
  for (const name of migrations.slice(expansion.length)) await apply(name)
+ const finalSurface = JSON.parse(await sql(legacySurface))
+ await sql(buildCutoverGuard('enable'))
+ await sql(`begin; ${buildCutoverGuard('extend')} commit;`)
+ assert.equal(await scalar("select count(*) from pg_trigger where tgname='formsetu_cutover_write_guard' and tgrelid in ('public.profiles'::regclass,'public.form_memberships'::regclass,'public.form_invitations'::regclass)"),'3')
+ await sql(buildCutoverGuard('disable'))
+ assert.deepEqual(JSON.parse(await sql(legacySurface)), finalSurface)
  await verifyBridge('Final schema after bridge')
  assert.equal(await scalar("select has_table_privilege('anon','public.forms','select') or has_table_privilege('authenticated','public.email_otp_verifications','select') or has_table_privilege('anon','public.responses','insert');"),'f')
  assert.equal((await as('authenticated',users[0],`select count(*) from public.forms where id='${form}'`)).trim(),'1')
