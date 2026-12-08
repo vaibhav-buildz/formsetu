@@ -14,7 +14,6 @@ A full end-to-end bug sweep across the entire FormSetu application was conducted
 4. **Real-Browser Playwright E2E Suite:** Form settings persistence, response limit enforcement, republish URL invalidation, login-gate & OTP verification, multi-step sections, and profile management flows.
 
 All automated and manual tests are currently **passing (100% green)**. All discovered blocker and major issues have been resolved.
-
 ---
 
 ## 2. Bug History & Resolutions
