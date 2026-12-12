@@ -1,0 +1,1241 @@
+\documentclass[a4paper,11pt,oneside,openany]{book}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern,microtype,textcomp}
+\usepackage[a4paper,margin=24mm,headheight=15pt,footskip=13mm]{geometry}
+\usepackage{amsmath,graphicx,booktabs,tabularx,longtable,array,enumitem,xcolor}
+\usepackage{fancyhdr,titlesec,listings,tikz,pgfplots}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric,fit}
+\pgfplotsset{compat=1.18}
+\usepackage[unicode,colorlinks,linkcolor=teal!65!black,urlcolor=teal!65!black,bookmarksnumbered]{hyperref}
+\definecolor{ink}{HTML}{172B35}
+\definecolor{accent}{HTML}{9F3F1E}
+\definecolor{papergray}{HTML}{F3F6F7}
+\definecolor{codegreen}{HTML}{216148}
+\titleformat{\chapter}[hang]{\Huge\bfseries\color{ink}}{\thechapter}{0.6em}{}
+\titleformat{\section}{\Large\bfseries\color{ink}}{\thesection}{0.6em}{}
+\titlespacing*{\chapter}{0pt}{0pt}{15pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 1pt}
+\setlist{nosep,leftmargin=*}
+\emergencystretch=2em
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small FormSetu}
+\fancyhead[R]{\small Technical handbook}
+\fancyfoot[C]{\thepage}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\thepage}\renewcommand{\headrulewidth}{0pt}}
+\lstdefinelanguage{TypeScript}{keywords={const,let,async,await,function,import,export,from,type,return,if,else,throw,try,catch,interface,new,extends},sensitive=true,morecomment=[l]{//},morecomment=[s]{/*}{*/},morestring=[b]",morestring=[b]'}
+\lstset{basicstyle=\small\ttfamily,keywordstyle=\color{accent}\bfseries,commentstyle=\color{codegreen},stringstyle=\color{teal!70!black},backgroundcolor=\color{papergray},breaklines=true,breakatwhitespace=false,columns=fullflexible,keepspaces=true,showstringspaces=false,tabsize=2,frame=single,rulecolor=\color{ink!20},captionpos=b,upquote=true}
+\newcommand{\src}[1]{\nolinkurl{#1}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\tikzset{step/.style={draw=ink,fill=papergray,rounded corners,align=center,text width=34mm,minimum height=10mm,font=\small},choice/.style={step,fill=accent!12},flow/.style={-{Latex[length=2mm]},thick,draw=ink}}
+\newcommand{\pipeline}[5]{\begin{tikzpicture}[node distance=5mm]\node[step](a){#1};\node[step,right=of a](b){#2};\node[step,right=of b](c){#3};\node[step,below=of c](d){#4};\node[step,left=of d](e){#5};\draw[flow](a)--(b);\draw[flow](b)--(c);\draw[flow](c)--(d);\draw[flow](d)--(e);\end{tikzpicture}}
+\newcommand{\flowfigure}[6]{\begin{figure}[htbp]\centering\pipeline{#2}{#3}{#4}{#5}{#6}\caption{#1}\end{figure}}
+\hypersetup{pdftitle={FORMSETU -- Complete Technical Handbook},pdfauthor={Vaibhav Yadav}}
+\begin{document}
+\pagenumbering{arabic}
+\begingroup
+\thispagestyle{plain}
+\centering
+\vspace*{29mm}
+{\color{accent}\rule{0.75\linewidth}{1.4pt}\par}
+\vspace{10mm}
+{\Huge\bfseries\color{ink} FORMSETU\par}
+\vspace{7mm}
+{\LARGE\bfseries Complete Technical Handbook\par}
+\vspace{6mm}
+{\large Architecture, Features, Algorithms, Source Code and System Working\par}
+\vfill
+{\Large Prepared by Vaibhav Yadav\par}
+\vspace{4mm}
+{\large December 2026\par}
+\vspace{10mm}
+\clearpage
+\endgroup
+\tableofcontents
+\listoffigures
+\listoftables
+\chapter{Project Introduction and Objectives}
+FormSetu is a portfolio and college project for creating online forms and collecting responses. A creator can define questions, publish a shareable form, review answers and analytics, and export data. Respondents can submit from a browser, including a narrow mobile viewport. Owners can delegate limited work to editors and viewers.
+\section{Problem and scope}
+A survey tool must connect a friendly editor to a reliable submission system. Questions and choices must survive editing. Public users must see the questions without receiving private settings. Two people trying to book one slot must not both succeed. Uploads must remain readable by the owner without making the bucket public. These requirements explain why the project combines UI logic, server handlers, database policies and atomic SQL.
+\section{Reading the evidence}
+The repository examined was local main at \src{bdc944e}. The release merge was \src{13b4968}. The staged release build was \src{5152367}; its Git tree matched the merge. Release results in this handbook are historical observations from the saved smoke data and verified release record. Provider features can be implemented while their live account-dependent behavior remains unverified.
+\chapter{Complete Technology Stack}
+\begin{description}[style=nextline]
+\item[Runtime and framework] Node.js 24 per the package engine, Next.js 16 App Router and React 19. TypeScript describes inputs and component state. The lockfile records the resolved versions.
+\item[Interface] Tailwind CSS, CSS variables and Radix primitives. React Hook Form and Zod validate authentication and other inputs. dnd-kit implements reorder interactions, Lucide supplies icons, Recharts renders analytics, and QRCode React renders share codes.
+\item[Persistence and identity] Supabase PostgreSQL stores records and enforces roles and row policies. Supabase Auth manages accounts and sessions. Supabase Storage holds bytes and returns signed URLs. The SQL schema holds object references.
+\item[Integrations] The active AI implementation uses the Google GenAI library. Resend is the application mail adapter. jsPDF produces certificates and other PDFs where invoked; Papa Parse serializes CSV. The browser supplies speech and canvas APIs.
+\item[Verification and hosting] ESLint, TypeScript, Node tests and Playwright support checks. GitHub holds commits and CI. Vercel serves the Next.js build and Supabase hosts managed data.
+\end{description}
+A dependency declaration alone does not prove a feature is used. Consult the call sites before claiming an integration.
+\chapter{System Architecture}
+\flowfigure{System architecture}{Creator or respondent}{Next.js on Vercel}{Server components and APIs}{Supabase Auth, DB and Storage}{Gemini, mail or webhook}
+\flowfigure{Frontend and backend architecture}{Browser event}{Client component}{Route handler or SSR}{Validation and role checks}{RPC, query or response}
+\flowfigure{Data flow diagram level 0}{Owner builds form}{FormSetu system}{Respondent receives form}{Response enters system}{Owner receives results}
+\flowfigure{Data flow diagram level 1}{Publish form metadata}{Read safe projection}{Validate answers and access}{Commit response and links}{Read analytics and export}
+\flowfigure{API request and response sequence}{Browser sends method and data}{Next.js route validates input}{Session or key is checked}{Supabase returns data or error}{Route returns HTTP and JSON}
+\section{Trust boundaries}
+The browser can modify its own requests, so a disabled button cannot enforce authorization. The route validates data independently. User-bound database sessions also pass through grants and RLS. A server-only service client is reserved for paths which need elevated access, including public data projection and guarded submission.
+\chapter{Project Folder Structure}
+\begin{longtable}{L{.29\linewidth}L{.62\linewidth}}
+\caption{Repository map}\\
+\toprule Path & Purpose\\\midrule\endfirsthead
+\toprule Path & Purpose\\\midrule\endhead
+\src{app/} & Next.js pages, layouts, callback, and HTTP route handlers. Groups in parentheses organize layouts without adding URL segments.\\
+\src{components/} & Dashboard interactions, builder, public form renderer, field controls, PWA registration and UI primitives.\\
+\src{lib/} & Validation, AI, Supabase clients, public projection, tokens, CSV, mail, PDF and webhook routines.\\
+\src{types/} & Shared structures for forms, settings and responses.\\
+\src{supabase/} & Ordered migration SQL, manifest, schema fixtures and local configuration.\\
+\src{scripts/} & Test runners, smoke tests, release verification and maintenance helpers.\\
+\src{public/} & Files available by URL, including the web manifest and service worker.\\
+\src{reports/testing/} & Historical verification and setup evidence. Dates and environments determine what each report supports.\\
+\src{proxy.ts} & Per-request Supabase session refresh and protected route decisions.\\
+\src{package.json} & Scripts, declared dependency ranges and Node engine.\\
+\bottomrule
+\end{longtable}
+\chapter{Complete Feature Documentation}
+The following sections describe user-visible behavior, internal state, and boundaries. Examples are synthetic. Complexity uses logical input sizes and excludes provider latency, network transmission, and the database query planner unless stated.
+\section{Registration and email login}
+Account creation identifies the form owner. The sign-up screen submits validated email and password to Supabase Auth and supplies the app callback URL. Auth, rather than a FormSetu password table, stores credentials. Email login establishes the cookie session; protected routes then verify that session.
+\textbf{Example and failure behavior.} Valid credentials lead to the dashboard. When confirmation is required, the UI tells the user to check email. Authentication failure is shown in the form.
+\textbf{Processing sketch.} validate fields then call Auth then handle session or confirmation then navigate
+\textbf{Cost.} Auth lookup and password verification are provider operations.
+\textbf{Source excerpt.} \src{app/(auth)/signup/page.tsx}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=116,numbers=left,numberstyle=\tiny,numbersep=4pt]
+      const { data: authData, error: authError } = await supabase.auth.signUp({
+        email: data.email,
+        password: data.password,
+        options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      })
+
+      if (authError) {
+        setError(authError.message)
+        return
+      }
+\end{lstlisting}
+\section{OAuth and password recovery}
+A third-party provider or a reset email can return a code to the server callback. The callback exchanges the code for a session and constrains the redirect destination. The reset form then changes the logged-in account password. The forgot-password screen gives uniform delivery wording so it does not confirm an account exists.
+\textbf{Example and failure behavior.} A recovery request uses /auth/callback?next=/reset-password. A successful exchange can lead to the reset page. Real Google, GitHub and reset email receipt were not verified in the live release.
+\textbf{Processing sketch.} start Auth flow then exchange callback code then validate destination then redirect
+\textbf{Cost.} Redirect parsing is linear in URL length.
+\textbf{Source excerpt.} \src{app/auth/callback/route.ts}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=28,numbers=left,numberstyle=\tiny,numbersep=4pt]
+    const { error } = await supabase.auth.exchangeCodeForSession(code)
+    if (!error) {
+      return NextResponse.redirect(destination)
+    }
+  }
+  return NextResponse.redirect(`${origin}/login?error=auth_failed`)
+}
+\end{lstlisting}
+\section{Dashboard and form creation}
+The dashboard makes a user's forms discoverable. The create button calls an authenticated route that inserts a new draft with a generated slug and the verified user ID. The editor opens for the returned form ID. Ownership comes from the server session.
+\textbf{Example and failure behavior.} Create Form opens a draft called Untitled Form. A missing session returns 401 and prevents the insert.
+\textbf{Processing sketch.} read session then generate slug then insert owner draft then navigate to editor
+\textbf{Cost.} One insert plus index maintenance.
+\textbf{Source excerpt.} \src{app/api/forms/create/route.ts}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=38,numbers=left,numberstyle=\tiny,numbersep=4pt]
+  const slug = nanoid(10)
+
+  const { data: newForm, error } = await supabase
+    .from("forms")
+    .insert([
+      {
+        title: "Untitled Form",
+        slug,
+        status: "draft",
+        user_id: user.id,
+\end{lstlisting}
+\section{Builder and question reorder}
+FormBuilder and QuestionCard let an owner edit and reorder questions. The reorder route sends a complete ordered list to SQL. The function locks the owner form, checks that all IDs are distinct and belong to that form, and writes the new positions with ordinality.
+\textbf{Example and failure behavior.} Moving Q3 ahead of Q1 changes positions; an incomplete or foreign ID list is rejected.
+\textbf{Processing sketch.} verify owner then lock form then check set then update positions
+\textbf{Cost.} For q questions, at least O(q) list work and O(q) changed rows; planner costs vary.
+\textbf{Source excerpt.} \src{supabase/migrations/202612040001_atomic_operations.sql}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=SQL,firstnumber=53,numbers=left,numberstyle=\tiny,numbersep=4pt]
+create or replace function public.formsetu_reorder_questions(p_form_id uuid, p_ids uuid[])
+returns void language plpgsql security invoker set search_path = public, pg_temp as $$
+begin
+  perform 1 from public.forms where id = p_form_id and user_id = auth.uid() for update;
+  if not found then raise exception 'Forbidden' using errcode = '42501'; end if;
+  if cardinality(p_ids) <> (select count(*) from public.questions where form_id = p_form_id)
+    or cardinality(p_ids) <> (select count(distinct id) from unnest(p_ids) id)
+    or exists(select 1 from unnest(p_ids) id where not exists(select 1 from public.questions q where q.id = id and q.form_id = p_form_id)) then
+    raise exception 'Question set mismatch' using errcode = '22023';
+  end if;
+\end{lstlisting}
+\section{Autosave and publishing}
+An atomic snapshot keeps form data and its question set aligned. FormBuilder sends a form and its questions. The route validates the shape and passes it to the owner-scoped SQL routine, which upserts supplied questions, removes omitted ones, and appends a version on publish.
+\textbf{Example and failure behavior.} A draft with two valid questions can become published. An invalid snapshot returns 400, and publishing an already published form conflicts.
+\textbf{Processing sketch.} parse snapshot then lock owner form then reconcile questions then save form and version
+\textbf{Cost.} At least O(q) question work and O(v) serialization for version history of total size v.
+\textbf{Source excerpt.} \src{app/api/forms/[id]/snapshot/route.ts}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=12,numbers=left,numberstyle=\tiny,numbersep=4pt]
+  const parsed = schema.safeParse(await request.json().catch(() => null))
+  if (!parsed.success || !z.uuid().safeParse(id).success) return NextResponse.json({ error: "Invalid snapshot" }, { status: 400 })
+  const { questions, publish, ...form } = parsed.data
+  const { data, error } = await client.rpc("formsetu_save_snapshot", { p_form_id: id, p_form: form, p_questions: questions, p_publish: publish })
+  if (error) return NextResponse.json({ error: "Unable to save snapshot" }, { status: error.code === "42501" ? 403 : error.code === "23505" ? 409 : 503 })
+  return NextResponse.json(data)
+}
+\end{lstlisting}
+\section{Public links and sharing}
+SharePanelModal exposes the public slug and QR code. The server page reads a published form with a server-only client. It projects browser-safe properties before rendering PublicFormFill; draft rows and raw settings are outside the public interface.
+\textbf{Example and failure behavior.} A valid slug opens a published questionnaire. Unknown slugs show the not-found view; expired forms show a closed state.
+\textbf{Processing sketch.} look up published slug then check availability then project form and questions then render
+\textbf{Cost.} Projection is O(q) plus the size of projected values.
+\textbf{Source excerpt.} \src{app/f/[slug]/page.tsx}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=102,numbers=left,numberstyle=\tiny,numbersep=4pt]
+      form={{ id: form.id, title: form.title, description: form.description, slug: form.slug, settings: publicFormSettings(form.settings) }}
+      questions={(questions || []).map(publicQuestion)}
+      initialResponseCount={initialResponseCount}
+    />
+  )
+}
+\end{lstlisting}
+\section{Display modes and sections}
+The public renderer offers a traditional page, grouped steps and a card-by-card experience. A section break structures navigation and is not a normal response value. The view controls progress while using the same collection and submission model.
+\textbf{Example and failure behavior.} A sectioned form can ask for contact details before showing a second group of questions.
+\textbf{Processing sketch.} load visible questions then group by display mode then advance through visible inputs then submit
+\textbf{Cost.} A render or grouping pass is proportional to the questions visited.
+\textbf{Source excerpt.} \src{components/form-builder/PublicFormFill.tsx}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=316,numbers=left,numberstyle=\tiny,numbersep=4pt]
+  const conversationalMode = Boolean(form.settings?.conversational_mode)
+  const [conversationalIndex, setConversationalIndex] = React.useState(0)
+  const isOnline = React.useSyncExternalStore(subscribeOnline, readOnline, serverOnline)
+
+  const { language, setLanguage } = useLanguage()
+
+  // Offline queue auto-sync listener
+  React.useEffect(() => {
+    const handleOnline = async () => {
+      try {
+\end{lstlisting}
+\section{Conditions and validation}
+A form can show questions conditionally and enforce required fields, options, formats and field-specific rules. The public renderer gives immediate feedback; the server validates submitted answers using the current questions and rules. Hidden questions and unexpected keys must follow the shared validation rules.
+\textbf{Example and failure behavior.} A required visible short-text field cannot be blank. A hidden branch does not create the same required obligation as a visible one.
+\textbf{Processing sketch.} evaluate visibility then inspect each submitted key then apply each visible field rule then accept or reject
+\textbf{Cost.} Work grows with questions, rules, values and option comparisons. It is inappropriate to call every case constant time.
+\textbf{Source excerpt.} \src{lib/form-validation.ts}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=3,numbers=left,numberstyle=\tiny,numbersep=4pt]
+export function validateSubmissionAnswers(questions: Question[], answers: Record<string, unknown>): string | null {
+  const ids = new Set(questions.filter(q => q.type !== "section_break").map(q => q.id))
+  if (Object.keys(answers).some(id => !ids.has(id))) return "Response contains an unknown question"
+  for (const question of questions) {
+    const error = validateQuestion(question, answers)
+    if (error) return error
+    const value = answers[question.id]
+    if (value == null || value === "" || question.type === "section_break") continue
+    if (question.type === "checkbox") {
+      if (!Array.isArray(value) || value.some(item => typeof item !== "string") || new Set(value).size !== value.length) return "Invalid checkbox answer"
+\end{lstlisting}
+\section{Slots and concurrency}
+SlotBookingPicker fetches availability scoped to the selected date and booking question. The database trigger checks a write under a form row lock. It compares the relevant nonempty JSON answer against other responses and rejects overlap with SQLSTATE 23505.
+\textbf{Example and failure behavior.} Two concurrent requests for the same appointment yield one accepted booking. If availability loading fails, the picker disables slot selection.
+\textbf{Processing sketch.} load availability then choose slot then lock owner form row then check conflicting response then commit or conflict
+\textbf{Cost.} Worst case for B booking questions and R responses of one form is O(BR) comparisons absent a suitable lookup index.
+\textbf{Source excerpt.} \src{supabase/migrations/202612050003_atomic_booking.sql}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=SQL,firstnumber=2,numbers=left,numberstyle=\tiny,numbersep=4pt]
+create or replace function public.formsetu_check_booking()
+returns trigger language plpgsql security invoker set search_path=public,pg_temp as $$
+declare question_id text; booking jsonb;
+begin
+  -- Every insert/update path shares the same lock, including trusted imports.
+  perform 1 from public.forms where id=new.form_id for update;
+  for question_id in select id::text from public.questions where form_id=new.form_id and type='slot_booking' loop
+    booking := new.answers->question_id;
+    if booking is not null and booking <> 'null'::jsonb and booking <> '""'::jsonb then
+      if exists(select 1 from public.responses r where r.form_id=new.form_id and r.id<>new.id and r.answers->question_id=booking) then
+\end{lstlisting}
+\section{Password and login protection}
+The password check route issues a signed browser cookie after validating the secret. The submission route rechecks that cookie and the published form settings. Login-gated forms use the verified Supabase user's email rather than trusting a text field.
+\textbf{Example and failure behavior.} A password-protected form rejects submission without its matching cookie. A login requirement can return 401.
+\textbf{Processing sketch.} read form gate then validate password cookie or identity then permit or reject
+\textbf{Cost.} Cookie checking is finite HMAC and string work; password-hash comparison is deliberately more expensive.
+\textbf{Source excerpt.} \src{lib/form-access.ts}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=3,numbers=left,numberstyle=\tiny,numbersep=4pt]
+export function formAccessProof(formId: string, hash: string, expires = Date.now() + 30 * 60 * 1000) {
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!secret) throw new Error("Form access signing is not configured")
+  const signature = createHmac("sha256", secret).update(JSON.stringify([formId, hash, expires])).digest("hex")
+  return `${expires}.${signature}`
+}
+
+export function verifyFormAccess(formId: string, hash: string, proof?: string) {
+  if (!proof) return false
+  const expires = Number(proof.split(".")[0])
+\end{lstlisting}
+\section{Email OTP}
+OTP proves possession of a mailbox when mail is enabled. The routes normalize the address, use a server-only verifier, impose database-backed rate limits and bind successful verification to the browser. The code is never trusted just because a user supplies an email address.
+\textbf{Example and failure behavior.} A wrong or expired code cannot unlock submission. Mail is not configured in the deployed environment documented here.
+\textbf{Processing sketch.} rate-limit request then create expiring verifier then deliver then verify then set signed browser proof
+\textbf{Cost.} Rate-limit and OTP lookups have index and provider costs; email latency dominates the visible delay.
+\textbf{Source excerpt.} \src{lib/otp.ts}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=3,numbers=left,numberstyle=\tiny,numbersep=4pt]
+export function otpVerifier(formId: string, email: string, code: string) {
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!secret) throw new Error("Verification signing is not configured")
+  return "hmac:" + createHmac("sha256", secret).update(JSON.stringify([formId, email.toLowerCase(), code])).digest("hex")
+}
+
+export function matchesOtp(stored: unknown, formId: string, email: string, code: string) {
+  if (typeof stored !== "string" && typeof stored !== "number") return false
+  const value = String(stored).trim()
+  const expected = value.startsWith("hmac:") ? otpVerifier(formId, email, code) : code
+\end{lstlisting}
+\section{Response submission and retries}
+The public API runs validation, gates and server-side metadata preparation before executing the atomic submission RPC. The SQL locks the form, checks publish state, expiry, quota and request keys, and inserts the response. Booking and file triggers run in that transaction. Optional notifications and webhooks run after it.
+\textbf{Example and failure behavior.} An accepted request returns a response ID. A reused key with the same answer payload can replay; a conflicting payload can receive 409.
+\textbf{Processing sketch.} validate then lock and check request key then insert with triggers then commit then optional side effects
+\textbf{Cost.} Work includes validation, response counts, booking checks and attachment lookups; follow the actual branch.
+\textbf{Source excerpt.} \src{app/api/forms/[id]/submit/route.ts}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=208,numbers=left,numberstyle=\tiny,numbersep=4pt]
+    const { data: response, error: insertError } = await adminSupabase.rpc("formsetu_insert_response", { p_row: insertRow, p_key: body.idempotency_key ?? null })
+
+    if (insertError) {
+      console.error("Request operation failed")
+      return NextResponse.json(
+        { error: insertError.code === "P0001" ? "Form unavailable or response limit reached" : "Unable to save response" },
+        { status: insertError.code === "P0001" ? 403 : insertError.code === "23505" ? 409 : insertError.code === "22023" ? 400 : 503 }
+      )
+    }
+
+\end{lstlisting}
+\section{File upload and private download}
+The public form uploads bytes to Storage using a form-scoped path. The attachment trigger verifies the Storage object and writes one metadata row for the corresponding response field. The download route checks the signed-in owner's form before providing a temporary URL.
+\textbf{Example and failure behavior.} A published form can accept a synthetic document. A different account cannot obtain the owner's signed download link.
+\textbf{Processing sketch.} upload bytes then submit path as answer then verify object and link rows then sign on owner request
+\textbf{Cost.} Network cost is O(file bytes); linking scales with file questions. Object bytes uploaded before a failed submission do not roll back with SQL.
+\textbf{Source excerpt.} \src{app/api/files/signed-url/route.ts}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=71,numbers=left,numberstyle=\tiny,numbersep=4pt]
+    .createSignedUrl(path, 3600)
+
+  if (storageError || !data?.signedUrl) {
+    return NextResponse.json(
+      { error: storageError?.message || "Failed to generate signed URL" },
+      { status: 500 }
+    )
+  }
+
+  return NextResponse.json({ signedUrl: data.signedUrl })
+\end{lstlisting}
+\section{Signatures and dictation}
+A signature canvas collects handwriting input and the voice control can insert recognized text into supported fields. Voice recognition depends on browser support and user permission. Neither input bypasses the normal answer pipeline.
+\textbf{Example and failure behavior.} A denied microphone should leave manual typing usable. Browser-level mock evidence is not a physical microphone acceptance test.
+\textbf{Processing sketch.} detect support then request permission on interaction then update answer state then validate normally
+\textbf{Cost.} Canvas work depends on drawing and output size; speech provider complexity is external.
+\textbf{Source excerpt.} \src{components/form-viewer/VoiceInputButton.tsx}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=13,numbers=left,numberstyle=\tiny,numbersep=4pt]
+interface SpeechRecognitionInstance {
+  continuous: boolean
+  interimResults: boolean
+  lang: string
+  onstart: (() => void) | null
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null
+  onerror: (() => void) | null
+  onend: (() => void) | null
+  start(): void
+  stop(): void
+\end{lstlisting}
+\section{Analytics}
+The public event route accepts allowed form or question events. SQL locks the published form row and updates counters within settings JSON. The owner analytics route reads responses and renders summaries; the browser uses Recharts for presentation.
+\textbf{Example and failure behavior.} A viewed question increments a counter. A nonowner cannot load private form analytics.
+\textbf{Processing sketch.} validate event then serialize concurrent JSON updates then aggregate owner view
+\textbf{Cost.} A summary scan is at least O(r) in included responses, with additional answer and grouping work.
+\textbf{Source excerpt.} \src{supabase/migrations/202612050002_atomic_analytics.sql}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=SQL,firstnumber=2,numbers=left,numberstyle=\tiny,numbersep=4pt]
+create or replace function public.formsetu_record_event(p_form_id uuid,p_question_id uuid,p_event text)
+returns boolean language plpgsql security invoker set search_path=public,pg_temp as $$
+declare current_settings jsonb; analytics jsonb; counts jsonb; field text;
+begin
+  field := case p_event when 'question_viewed' then 'views' when 'question_answered' then 'answers' when 'question_abandoned' then 'drops' end;
+  if field is null then raise exception 'Invalid event' using errcode='22023'; end if;
+  select settings into current_settings from public.forms where id=p_form_id and status='published' for update;
+  if not found then return false; end if;
+  if not exists(select 1 from public.questions where id=p_question_id and form_id=p_form_id) then return false; end if;
+  analytics := coalesce(current_settings->'analytics','{}'::jsonb);
+\end{lstlisting}
+\section{CSV and response review}
+ResponsesView presents the owner's submissions and supports download. CSV serialization is built from the selected row values, and the CSV helper neutralizes spreadsheet formula prefixes before encoding cells.
+\textbf{Example and failure behavior.} An answer beginning with a spreadsheet formula marker is treated as literal data. An owner can export rows containing the synthetic answer.
+\textbf{Processing sketch.} map rows to cells then neutralize formula-like text then serialize then download
+\textbf{Cost.} O(C + B) processing for C cells and B output bytes, with output-sized memory.
+\textbf{Source excerpt.} \src{lib/csv.ts}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=1,numbers=left,numberstyle=\tiny,numbersep=4pt]
+export function csvCell(value: unknown): string {
+  const text = value == null ? "" : String(value)
+  // Spreadsheet programs can evaluate formulas even inside quoted CSV fields.
+  const safe = /^[\s\u0000-\u001f]*[=+@-]/.test(text) || /^[\t\r\n]/.test(text) ? "'" + text : text
+  return `"${safe.replace(/"/g, '""')}"`
+}
+\end{lstlisting}
+\section{Respondent portal}
+The portal lists submissions associated with the verified signed-in email. The optional request email is constrained by identity. The server filters records before exposing a respondent-facing view.
+\textbf{Example and failure behavior.} A logged-out request receives 401. A supplied email belonging to another account does not grant access.
+\textbf{Processing sketch.} resolve verified email then authorize requested scope then query matching responses then project results
+\textbf{Cost.} Lookup depends on indexes; output formatting is linear in returned data.
+\textbf{Source excerpt.} \src{app/api/portal/submissions/route.ts}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=16,numbers=left,numberstyle=\tiny,numbersep=4pt]
+    const requestedEmail = searchParams.get("email")?.trim().toLowerCase()
+    let email: string | undefined
+
+    // Also check authenticated user session if email not provided
+    if (!email) {
+      const cookieStore = await cookies()
+      const supabase = createServerClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        {
+\end{lstlisting}
+\section{Templates and duplication}
+Templates provide a valid starting structure. Duplication reads an owned source and creates a new draft from selected content. Both use the form-creation RPC to group the form and question inserts in one transaction.
+\textbf{Example and failure behavior.} Creating a template with five questions returns a fresh form. Invalid template data cannot leave a partial form.
+\textbf{Processing sketch.} validate or read source then map allowed draft fields then call atomic create then open editor
+\textbf{Cost.} O(q) application mapping and at least O(q) insert work.
+\textbf{Source excerpt.} \src{app/api/forms/template/route.ts}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=41,numbers=left,numberstyle=\tiny,numbersep=4pt]
+    const { data: form, error } = await supabase.rpc("formsetu_create_form", {
+      p_form: { user_id: user.id, title, description, slug, status: "draft", settings },
+      p_questions: questions,
+    })
+    if (error || !form) return NextResponse.json({ error: "Unable to create form" }, { status: 503 })
+
+    return NextResponse.json({ formId: form.id, slug: form.slug })
+  } catch  {
+
+    return NextResponse.json({ error: "Unable to complete request" }, { status: 500 })
+\end{lstlisting}
+\section{Theme, previews and localization}
+Builder controls configure the theme and use a preview for inspection before sharing. Presentation settings live with the form. Localization state is handled by the i18n module; published settings are filtered through the public projection.
+\textbf{Example and failure behavior.} A saved theme changes visible styling. Private keys in settings should not become browser props.
+\textbf{Processing sketch.} configure display then persist approved settings then project then render
+\textbf{Cost.} Rendering scales with visible controls and style values.
+\textbf{Source excerpt.} \src{components/form-builder/FormBuilder.tsx}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=463,numbers=left,numberstyle=\tiny,numbersep=4pt]
+          <ThemeStudioModal
+            open={isThemeOpen}
+            onOpenChange={setIsThemeOpen}
+            initialTheme={form.settings?.theme}
+            formTitle={title}
+            onSave={handleSaveTheme}
+          />
+
+          <VersionHistoryModal
+            open={isHistoryOpen}
+\end{lstlisting}
+\section{Certificates and signed downloads}
+A form with certificates enabled can generate a PDF after successful submission. The server uploads it to the certificates bucket, attaches the validated form/response path through SQL, and issues a signed URL. The private bucket avoids legacy public links.
+\textbf{Example and failure behavior.} A valid uploaded certificate can be downloaded using a temporary signed link. If generation fails, the saved response remains.
+\textbf{Processing sketch.} generate PDF then upload expected key then link only matching object then sign
+\textbf{Cost.} PDF generation and byte transfer scale with document size.
+\textbf{Source excerpt.} \src{lib/certificate-access.ts}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=3,numbers=left,numberstyle=\tiny,numbersep=4pt]
+export async function certificateDownload(client: SupabaseClient, formId: string, responseId: string, metadata: { certificate_path?: string; certificate_url?: string; certificateUrl?: string } | null) {
+  if (!metadata?.certificate_path && !metadata?.certificate_url && !metadata?.certificateUrl) return null
+  const expectedPath = `${formId}/${responseId}.pdf`
+  if (metadata.certificate_path && metadata.certificate_path !== expectedPath) return null
+  const { data, error } = await client.storage.from("certificates").createSignedUrl(expectedPath, 3600)
+  return error ? null : data?.signedUrl ?? null
+}
+\end{lstlisting}
+\section{Approval workflows}
+The submission workflow can create pending approval state. Approval links carry signed context with an expiry. The route verifies it and applies a conditional update so concurrent decisions cannot both accept the same stage. The GET handler presents the confirmation path rather than directly mutating state.
+\textbf{Example and failure behavior.} One of two competing approval decisions wins; stale decisions cannot overwrite the new stage.
+\textbf{Processing sketch.} check token then read pending state then compare and swap then report result
+\textbf{Cost.} Work scales with metadata and approval history written; concurrency is controlled by the update predicate.
+\textbf{Source excerpt.} \src{app/api/approvals/[token]/route.ts}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=16,numbers=left,numberstyle=\tiny,numbersep=4pt]
+export async function POST(
+  request: Request,
+  props: { params: Promise<{ token: string }> }
+) {
+  try {
+    const { token } = await props.params
+    const { searchParams } = new URL(request.url)
+    const actionParam = searchParams.get("action") as "approve" | "reject" | null
+
+    const payload = verifyApprovalToken(token)
+\end{lstlisting}
+\section{Notifications}
+The submission route can notify owners or respondents after the core write. HTML templates escape data. A provider API key and verified sender are required for normal mail. Supabase account recovery instead uses the Auth mail channel.
+\textbf{Example and failure behavior.} A form response can remain saved when an optional notification cannot be delivered. Production Resend was unconfigured.
+\textbf{Processing sketch.} commit response then choose configured message then render escaped data then call provider
+\textbf{Cost.} Template size and recipient count determine local work; delivery is external.
+\textbf{Source excerpt.} \src{lib/email/resend.ts}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=4,numbers=left,numberstyle=\tiny,numbersep=4pt]
+  const apiKey = process.env.RESEND_API_KEY || "re_dummy_key_for_build"
+  return new Resend(apiKey)
+}
+
+export const resend = {
+  get emails() {
+    return getResendClient().emails
+  },
+}
+
+\end{lstlisting}
+\section{Outbound webhooks}
+An owner-configured URL receives a submission event. Server code validates public HTTPS destinations, pins the checked address and refuses redirects. When configured, a signature lets the receiver authenticate the raw payload.
+\textbf{Example and failure behavior.} A test receiver can inspect a submission event; private network destinations are refused. User-owned live receiver acceptance remains open.
+\textbf{Processing sketch.} validate URL and DNS then serialize event then sign when configured then send without redirect
+\textbf{Cost.} O(payload bytes plus DNS answers); bounded network calls dominate.
+\textbf{Source excerpt.} \src{lib/webhook.ts}. The block below shows the entry point or operation described above.
+
+\begin{lstlisting}[language=TypeScript,firstnumber=19,numbers=left,numberstyle=\tiny,numbersep=4pt]
+export async function dispatchWebhook(destination: string, payload: unknown, secret?: string | null) {
+  const url = new URL(destination)
+  if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) throw new Error("Invalid webhook destination")
+  const hostname = url.hostname.replace(/^\[|\]$/g, "")
+  const addresses = await lookup(hostname, { all: true })
+  if (!addresses.length || addresses.some(item => !isPublicWebhookAddress(item.address))) throw new Error("Webhook destination denied")
+  const pinned = addresses[0]
+  const body = JSON.stringify(payload)
+  // Pin the validated address on the actual connection; redirects are never followed.
+  await new Promise<void>((resolve, reject) => {
+\end{lstlisting}
+\section{Developer API and keys}
+A generated API key allows an external client to operate within a form owner's scope. Developer handlers read the custom header or bearer authorization and validate key and ownership before privileged operations. The v1 routes support forms and submissions.
+\textbf{Example and failure behavior.} A request missing an API key returns 401. The key does not grant a different owner's response access.
+\textbf{Processing sketch.} extract key then resolve identity then scope targets then validate body then return JSON
+\textbf{Cost.} Depends on indexed identity and target lookups, returned rows and validation.
+
+\begin{lstlisting}[language=TypeScript]
+  const apiKeyHeader = req.headers.get("x-api-key") || ""
+  const token = authHeader.startsWith("Bearer ") ? authHeader.substring(7) : apiKeyHeader
+  return token ? token.trim() : null
+\end{lstlisting}
+\section{Form collaboration}
+The dashboard workspace enables delegation for individual forms. The owner invites an email address with an editor or viewer role. The database stores the invitation digest and expiration. An accepted invitation creates a membership. Editors may modify the supported draft details; viewers can read shared content. Owner-only operations include changing roles and removing access. The database RPC rechecks membership on each operation.
+\textbf{Example.} An editor saves a draft title. After demotion to viewer, a subsequent request cannot save. Removal denies further read access. The release tested all three operations using disposable users.
+\textbf{Process and cost.} Resolve caller and form, authorize action, then perform the membership or form change. Membership lookup uses its form/user key; list and read cost scales with returned items.
+\textbf{Sources.} \src{components/dashboard/FormCollaboration.tsx}, \src{supabase/migrations/202612050009_form_collaboration.sql}.
+\section{Profile, organization and deletion}
+Profile and identity pages let the owner manage display fields and organization branding. Supabase scopes profile and organization rows by owner and limits uploads by path. The authenticated account-deletion route separately validates the identity and request confirmation before invoking the identity operation. An unauthenticated request cannot delete an account. Deletion cost depends on the rows affected by foreign keys.
+\textbf{Sources.} \src{app/(dashboard)/dashboard/profile/page.tsx}, \src{app/(dashboard)/dashboard/settings/identity/page.tsx}, \src{app/api/user/delete/route.ts}.
+\section{PWA and responsive layout}
+The web manifest defines install metadata. The PWA component registers the service worker in supported browsers. Layout adapts with CSS rather than a separate mobile app. The worker URL returned HTTP 200 at release, and the mobile public form test checked for horizontal overflow. Worker behavior depends on the cache and fetch branches.
+\textbf{Sources.} \src{components/providers/PwaRegister.tsx}, \src{public/manifest.json}, \src{public/sw.js}.
+\chapter{Algorithms and Programming Logic}
+\section{Atomic submissions and idempotency}
+An idempotency key lets a client retry after losing the HTTP response. The SQL checks for a key belonging to that form under the same lock used to apply capacity rules. The stored request digest excludes metadata. Identical replay returns the original row with a replay flag; a changed request conflicts. The route can return the original response without repeating its ordinary notification branch. This is a database-side retry boundary for the held key. It is not a claim that all external services deliver exactly once.
+\begin{lstlisting}[caption={Submission algorithm, pseudocode}]
+validate access and answers in API
+lock the form row inside the RPC
+if key exists then compare request hash and replay or reject
+check published state, expiration and quota
+insert response; run booking and attachment triggers
+if key provided then save key with response ID
+commit transaction
+attempt configured delivery or approval side effects
+\end{lstlisting}
+\flowfigure{Database transaction flowchart}{Start RPC transaction}{Lock parent form}{Validate capacity and key}{Insert, trigger and record key}{Commit or roll back on error}
+\section{Booking and attachments}
+Availability is a read projection, so two browsers may legitimately see the same free slot. The before-trigger checks each selected booking field under a row lock against other responses for that form. A collision raises a unique-violation code. The after-trigger validates that a file reference resolves to an object in the response bucket and writes metadata. A raised exception aborts that response and its links together. The object upload and any external mail remain outside that SQL transaction.
+\flowfigure{Booking algorithm}{Load requested date}{Display known free slots}{Submit selected value}{Lock and check conflict}{Accept once or report conflict}
+\section{Rule evaluation and data shaping}
+The application interprets settings and conditional rules against current answer values. Visibility and required rules are coupled: a hidden branch cannot be treated like a visible required control. The server independently uses the stored question definitions. The public projection copies allowed fields, so new internal settings do not automatically appear in public payloads. Runtime depends on the number of questions, conditions, comparisons and answer bytes.
+\section{Rate limits and compare-and-swap}
+The OTP path gates send and verify attempts before performing sensitive work. The SQL rate-limit routine keeps state keyed by the derived key and uses PostgreSQL write synchronization to avoid lost changes. Approvals use a state-aware update so a stale reader cannot overwrite the winner. These solve different races: rate limiting tracks attempts, while compare-and-swap permits an update only when an expected state still holds.
+\chapter{Frontend Implementation}
+\section{Server and client responsibilities}
+A Next.js page can load protected data on the server. Client components handle values that react to user interaction, drag-and-drop, pointer drawing, speech and download events. PublicFormFill receives a projected form rather than the full database record. A server/client distinction explains why some modules can use secret credentials and browser components cannot.
+\section{Screens and responsibilities}
+\begin{longtable}{L{.27\linewidth}L{.64\linewidth}}
+\caption{Major browser routes}\\\toprule Route & Responsibility\\\midrule\endfirsthead
+\toprule Route & Responsibility\\\midrule\endhead
+\src{/login}, \src{/signup} & Email/password forms and provider initiation.\\
+\src{/forgot-password}, \src{/reset-password} & Request recovery and set a new password through an authenticated recovery session.\\
+\src{/dashboard} & List owner forms; create, generate, pick a template, open collaboration.\\
+\src{/dashboard/forms/[id]/edit} & Edit and preview a selected owned form; configure and publish it.\\
+\src{/dashboard/forms/[id]/responses} & Inspect responses, charts and exports.\\
+\src{/dashboard/profile} & Personal settings and account actions.\\
+\src{/dashboard/settings/identity} & Organization identity settings.\\
+\src{/f/[slug]}, \src{/portal} & Public response form and authenticated respondent self-service respectively.\\
+\bottomrule
+\end{longtable}
+\section{UI behavior and feedback}
+React Hook Form connects account input state with validation. Builder modifications progress through draft state, save handling, and publication. Slot selection remains unavailable until data loading succeeds. A form owner's role differs from the current respondent session. Each screen distinguishes loading, empty data, and errors so a network failure does not appear to be a successful write.
+\chapter{Backend Implementation}
+\section{Handlers and database clients}
+Route handlers implement the HTTP contract. Cookie-bound clients obtain the current authenticated user. An elevated client may be used only after the route applies its own session, ownership, proof or API-key checks. The public form page uses a privileged read to build a restricted projection; it never serializes the whole private row to the browser.
+\section{Validation, persistence and side effects}
+JSON is validated using schemas or explicit field checks. Owner mutations use the actor from the session. Atomic SQL owns the portions that must succeed together. Post-commit operations such as email, certificate creation and a webhook can fail separately. An HTTP success for the core response does not by itself confirm external delivery.
+\section{Error handling}
+Typical responses include 400 for invalid input, 401 for a missing identity, 403 for a denied operation, 404 for an inaccessible resource, 409 for conflicts, and 503 for temporarily unavailable operations. These are route-specific. The API inventory identifies representative cases, and the source gives the exact error bodies.
+\chapter{Database Design and SQL}
+\section{Entity relationships}
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[node distance=7mm]
+\node[step](u){Auth users};
+\node[step,right=of u](f){Forms};
+\node[step,right=of f](q){Questions};
+\node[step,below=of f](r){Responses};
+\node[step,right=of r](a){File uploads};
+\node[step,left=of r](m){Memberships and invites};
+\node[step,below=of r](s){Storage object paths};
+\draw[flow](u)--node[above,font=\scriptsize]{owns}(f);
+\draw[flow](f)--(q);\draw[flow](f)--(r);\draw[flow](r)--(a);
+\draw[flow](f)--(m);\draw[flow](q)--(a);\draw[flow](a)--(s);
+\end{tikzpicture}
+\caption{Entity relationships. The attachment path is a logical link to Storage.}
+\end{figure}
+\section{Tables and integrity}
+\begin{longtable}{L{.34\linewidth}L{.57\linewidth}}
+\caption{Application tables and managed endpoints}\\\toprule Table & Role and key relationships\\\midrule\endfirsthead
+\toprule Table & Role and key relationships\\\midrule\endhead
+\src{public.forms} & UUID owner and unique slug, status, title, JSON settings, and timestamps. Owner references Auth.\\
+\src{public.questions} & UUID, parent form, type, position, required flag, options, settings and rules.\\
+\src{public.responses} & UUID, form reference, answers and metadata JSON, timestamp, optional respondent email and method where available.\\
+\src{public.file_uploads} & Upload row with response and question references and object path, name and size.\\
+\src{public.email_otp_verifications} & Form, normalized email, verifier field, expiration and checked state. Restricted to server paths.\\
+\src{public.org_profiles} & Organization branding and developer settings for a unique owner.\\
+\src{public.profiles} & Auth user UUID primary key, display name and avatar URL.\\
+\src{public.formsetu_submission_keys} & Composite form/key primary key with response foreign key and request hash.\\
+\src{public.formsetu_rate_limits} & Keyed counters and time windows used by verification.\\
+\src{public.form_memberships} & Composite form/user key, constrained editor or viewer role.\\
+\src{public.form_invitations} & Invite UUID, form, email, role, unique token hash and expiry; form/email is unique.\\
+\src{auth.users}, \src{auth.identities} & Managed account and provider association records. Session and related Auth tables are managed by Supabase.\\
+\src{storage.buckets}, \src{storage.objects} & Managed container settings and metadata. Bytes are handled by Storage APIs.\\
+\src{supabase_migrations.schema_migrations} & Recorded migration versions. It is release metadata.\\
+\bottomrule
+\end{longtable}
+The release added and validated the attachment-to-question foreign key. Form-owned rows are linked through foreign keys, with deletion behavior specified in the SQL. JSON is used for flexible question and answer shapes, while stable ownership, role and identity relationships use relational keys.
+\section{Database routines}
+\begin{longtable}{L{.40\linewidth}L{.51\linewidth}}
+\caption{FormSetu SQL routines and execution boundaries}\\\toprule Routine & Purpose and caller\\\midrule\endfirsthead
+\toprule Routine & Purpose and caller\\\midrule\endhead
+\src{formsetu_insert_response} & Service role. Locks form, handles replay/quota and inserts response.\\
+\src{formsetu_reorder_questions} & Authenticated owner. Validates full question set and updates positions.\\
+\src{formsetu_create_form} & Authenticated caller for own forms, or service role. Inserts form and questions atomically.\\
+\src{formsetu_take_rate_limit} & Service role. Updates bounded request counters.\\
+\src{formsetu_record_event} & Service role. Records permitted analytics events.\\
+\src{formsetu_check_booking} & Trigger routine backing the before insert or relevant update guard.\\
+\src{formsetu_link_uploads} & Trigger routine backing the after insert attachment linker.\\
+\src{formsetu_save_snapshot} & Authenticated owner RPC. Updates questions, draft settings and published versions.\\
+\src{formsetu_attach_certificate} & Service role. Checks the expected object then adds its path to response metadata.\\
+\src{formsetu_can_upload_response} & Boolean-only Storage helper for a valid published form prefix.\\
+\src{formsetu_owns_upload} & Storage helper that checks authenticated form ownership.\\
+\src{formsetu_collaboration} & Authenticated RPC. Runs authorized invitation, roster or draft actions without exposing raw membership tables.\\
+\bottomrule
+\end{longtable}
+\section{Ordered migration history}
+\begin{longtable}{L{.28\linewidth}L{.63\linewidth}}
+\caption{All applied migration versions}\\\toprule Version & Purpose\\\midrule\endfirsthead
+\toprule Version & Purpose\\\midrule\endhead
+202612040001 & Atomic submission, idempotency keys and question reorder.\\
+202612040002 & Atomic form and question creation.\\
+202612050001 & Database-backed verification rate limits.\\
+202612050002 & Atomic analytics event recording.\\
+202612050003 & Booking trigger on response writes.\\
+202612050004 & Transactional upload metadata links after insert.\\
+202612050005 & Private certificates bucket.\\
+202612050006 & Owner-gated atomic snapshots and publishing.\\
+202612050007 & Certificate path attachment RPC.\\
+202612050008 & Profiles, restrictive policies, client grants, Storage permissions, indexes and integrity.\\
+202612050009 & Form memberships, invitations and collaboration RPC.\\
+\bottomrule
+\end{longtable}
+\section{Policy families}
+\begin{longtable}{L{.43\linewidth}L{.48\linewidth}}
+\caption{Final application RLS policy inventory}\\\toprule Policy & Purpose\\\midrule\endfirsthead
+\toprule Policy & Purpose\\\midrule\endhead
+\src{Users manage own forms}, \src{formsetu_forms_boundary} & Owner operations and restrictive ownership boundary.\\
+\src{Users manage questions of own forms}, \src{formsetu_questions_boundary} & Access flows through parent form ownership.\\
+\src{Users manage own org profile}, \src{formsetu_org_boundary} & Organization settings require matching user ID.\\
+\src{formsetu_profiles_owner}, \src{formsetu_profiles_boundary} & Restrict profile rows to their Auth user.\\
+\src{Form owners view responses}, \src{formsetu_responses_boundary} & Persistent owner-only response visibility.\\
+\src{formsetu_responses_no_insert}, \src{formsetu_responses_no_update}, \src{formsetu_responses_no_delete} & Deny direct client response mutations.\\
+\src{formsetu_files_service_only}, \src{formsetu_otp_service_only} & Block direct client access to attachment metadata and OTP records.\\
+\src{formsetu_storage_read}, \src{formsetu_storage_insert}, \src{formsetu_storage_update}, \src{formsetu_storage_delete} & Define published response upload, owner download and user-prefix asset operations.\\
+\src{formsetu_storage_read_boundary}, \src{formsetu_storage_insert_boundary}, \src{formsetu_storage_update_boundary}, \src{formsetu_storage_delete_boundary} & Restrict protected application buckets alongside permissive rules.\\
+\bottomrule
+\end{longtable}
+Submission keys, rate limits, invitations and membership records have RLS and restricted client grants; invite and membership access flows through the collaboration RPC. Legacy raw published-form, anonymous response/OTP and loose storage rules appear in the production-contract fixture and are removed by the security migration. The fixture documents the input state to a local test.
+\chapter{Authentication and Security}
+\flowfigure{Authentication flowchart}{Enter credentials or choose OAuth}{Supabase Auth checks identity}{Callback or password session}{Cookie-bound server verification}{Dashboard or login redirect}
+\section{Identity versus permission}
+Authentication answers who is making a request. Authorization asks whether that identity may act on this resource. RLS is one layer; an API using privileged credentials still needs its own scope checks. A form owner, collaborator, respondent and API key holder do not share the same rights.
+\section{Controls in the repository}
+\begin{itemize}
+\item Session refresh and protection are implemented in \src{proxy.ts}. The callback constrains redirects. Cookie-based mutation routes also have origin protections according to their trust path.
+\item Signed form access, OTP and approval proofs use server-side secrets and purpose-specific checks. The browser returns proof rather than deciding authorization itself.
+\item Spreadsheet formula protection, HTML escaping and public projection constrain different output contexts. Escaping HTML does not fix a CSV formula.
+\item Storage uses form- or user-scoped prefixes, bucket restrictions and time-limited signed links. Public asset behavior differs from the private attachment and certificate buckets.
+\item Webhook delivery validates destinations and avoids following redirects. API keys require owner scoping, independently of whether the operation runs through the service client.
+\end{itemize}
+\chapter{AI Integration and Form Generation}
+\flowfigure{AI generation flowchart}{Owner enters prompt}{Authorize and validate}{Call configured Gemini model}{Parse and validate form shape}{Save atomic draft or explain error}
+\section{From prompt to draft}
+The generation route verifies the actor, receives a prompt, asks \src{lib/ai.ts} for a structured form, and writes the draft through the creation RPC. Related routes use AI to audit a form, suggest fields and summarize responses. Audit and suggestion routes verify authorization before contacting the provider. A provider error, invalid JSON or quota failure cannot authorize an otherwise forbidden action.
+\section{Model choice and fallback}
+Read the model candidate list and the optional \src{GEMINI_MODEL} override in the AI module. A repository dependency listing is not evidence that every model or alternate provider is operational. The provider request is the dominant latency. Application cost scales with the prompt, returned structure and number of attempted models.
+\chapter{Important Source Code with Explanations}
+The excerpts below are copied from tracked source. A snippet can begin or end within a larger function. The surrounding explanation identifies the caller, the work the source performs, and the boundary it protects.
+\section{The session callback}
+\src{app/auth/callback/route.ts}
+
+First resolve the intended origin and callback parameters. Then exchange the authorization code through Supabase and return an application redirect. This route connects provider OAuth or recovery mail to the app session.
+\begin{lstlisting}[language=TypeScript,numbers=left,numberstyle=\tiny,firstnumber=5]
+export async function GET(request: Request) {
+  const { searchParams, origin: requestOrigin } = new URL(request.url)
+  const origin = process.env.NEXT_PUBLIC_APP_URL ? new URL(process.env.NEXT_PUBLIC_APP_URL).origin : requestOrigin
+  const code = searchParams.get('code')
+  const next = searchParams.get('next') ?? '/dashboard'
+  const destination = next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') ? new URL(next, origin) : new URL('/dashboard', origin)
+
+  if (code) {
+    const cookieStore = await cookies()
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll() { return cookieStore.getAll() },
+          setAll(cookiesToSet) {
+            cookiesToSet.forEach(({ name, value, options }) =>
+              cookieStore.set(name, value, options)
+            )
+          },
+        },
+      }
+\end{lstlisting}
+\section{Public data projection}
+\src{lib/public-form.ts}
+
+This helper builds a public representation. The page uses the resulting properties in the client-facing renderer, keeping internal data on the server.
+\begin{lstlisting}[language=TypeScript,numbers=left,numberstyle=\tiny,firstnumber=3]
+export function publicQuestion(question: Question): Question {
+  const settings = question.settings ?? {}
+  const settingKeys = ["placeholder", "minChars", "min_chars", "maxChars", "maxCharacterCount", "max_chars", "allowedTypes", "maxSizeMB", "minSelect", "maxSelect", "strictIndianPhone", "slotDuration", "startHour", "endHour", "shuffle"]
+  return {
+    id: question.id, type: question.type, title: question.title, description: question.description,
+    required: question.required, position: question.position, options: question.options,
+    settings: Object.fromEntries(Object.entries(settings).filter(([key]) => settingKeys.includes(key))),
+    rules: question.rules?.map(rule => ({ ifQuestionId: rule.ifQuestionId, operator: rule.operator, value: rule.value, action: rule.action })),
+  }
+}
+
+export function publicFormSettings(settings: Record<string, unknown> | null | undefined) {
+  const source = settings ?? {}
+  const keys = ["collect_email", "email_verification_mode", "conversational_mode", "response_limit", "expires_at"]
+  const theme = source.theme && typeof source.theme === "object" ? source.theme as Record<string, unknown> : undefined
+  return {
+    ...Object.fromEntries(keys.filter(key => key in source).map(key => [key, source[key]])),
+    ...(theme ? { theme: Object.fromEntries(["backgroundColor", "background", "fontFamily", "textColor", "primaryColor", "logoUrl", "headerImage", "buttonStyle", "buttonShape", "cardStyle", "logoPosition", "borderRadius"].filter(key => key in theme).map(key => [key, theme[key]])) } : {}),
+\end{lstlisting}
+\section{Submission RPC call}
+\src{app/api/forms/[id]/submit/route.ts}
+
+The API sends validated values and the idempotency key to SQL. It maps business-rule failures to HTTP outcomes. The replay branch returns the earlier saved information.
+\begin{lstlisting}[language=TypeScript,numbers=left,numberstyle=\tiny,firstnumber=208]
+    const { data: response, error: insertError } = await adminSupabase.rpc("formsetu_insert_response", { p_row: insertRow, p_key: body.idempotency_key ?? null })
+
+    if (insertError) {
+      console.error("Request operation failed")
+      return NextResponse.json(
+        { error: insertError.code === "P0001" ? "Form unavailable or response limit reached" : "Unable to save response" },
+        { status: insertError.code === "P0001" ? 403 : insertError.code === "23505" ? 409 : insertError.code === "22023" ? 400 : 503 }
+      )
+    }
+
+
+    if (response?._replayed) return NextResponse.json({ success: true, responseId: response.id, personaReport: response.metadata?.personaReport || null, certificateUrl: await certificateDownload(adminSupabase, form.id, response.id, response.metadata) })
+    // Upload references and response metadata are committed together by the database trigger.
+
+    // Send email notification to form owner if enabled
+\end{lstlisting}
+\section{Booking conflict and locking}
+\src{supabase/migrations/202612050003_atomic_booking.sql}
+
+The lock serializes checks made against this form. The loop reads only booking fields. A conflict raises 23505 and aborts the write instead of inserting a second appointment.
+\begin{lstlisting}[language=SQL,numbers=left,numberstyle=\tiny,firstnumber=4]
+declare question_id text; booking jsonb;
+begin
+  -- Every insert/update path shares the same lock, including trusted imports.
+  perform 1 from public.forms where id=new.form_id for update;
+  for question_id in select id::text from public.questions where form_id=new.form_id and type='slot_booking' loop
+    booking := new.answers->question_id;
+    if booking is not null and booking <> 'null'::jsonb and booking <> '""'::jsonb then
+      if exists(select 1 from public.responses r where r.form_id=new.form_id and r.id<>new.id and r.answers->question_id=booking) then
+        raise exception 'Booking unavailable' using errcode='23505';
+      end if;
+    end if;
+  end loop;
+  return new;
+end $$;
+revoke all on function public.formsetu_check_booking() from public,anon,authenticated;
+drop trigger if exists formsetu_booking_guard on public.responses;
+create trigger formsetu_booking_guard before insert or update of answers,form_id on public.responses
+\end{lstlisting}
+\section{Attachment verification}
+\src{supabase/migrations/202612050004_atomic_upload_metadata.sql}
+
+For each upload question the trigger checks the form prefix and Storage object. It inserts the metadata row within the transaction, so an invalid reference cannot leave a committed response with an incomplete link.
+\begin{lstlisting}[language=SQL,numbers=left,numberstyle=\tiny,firstnumber=6]
+  for question_id in select id from public.questions where form_id=new.form_id and type='file_upload' loop
+    storage_path := new.answers->>question_id::text;
+    if nullif(storage_path,'') is null then continue; end if;
+    if split_part(storage_path,'/',1) <> new.form_id::text or storage_path like '%..%' then
+      raise exception 'Invalid upload reference' using errcode='22023';
+    end if;
+    select metadata into object_metadata from storage.objects where bucket_id='response-files' and name=storage_path;
+    if not found then raise exception 'Upload not found' using errcode='22023'; end if;
+    insert into public.file_uploads(response_id,question_id,storage_path,file_name,file_size)
+    values(new.id,question_id,storage_path,regexp_replace(regexp_replace(storage_path,'^.*/',''),'^[0-9]+-',''),coalesce((object_metadata->>'size')::bigint,0));
+  end loop;
+  return new;
+end $$;
+revoke all on function public.formsetu_link_uploads() from public,anon,authenticated;
+drop trigger if exists formsetu_upload_links on public.responses;
+\end{lstlisting}
+\section{Approval transition}
+\src{app/api/approvals/[token]/route.ts}
+
+The POST route receives the signed token and identifies the requested decision. It validates the decision and token before changing workflow state. The checked state in the update guards against races.
+\begin{lstlisting}[language=TypeScript,numbers=left,numberstyle=\tiny,firstnumber=16]
+export async function POST(
+  request: Request,
+  props: { params: Promise<{ token: string }> }
+) {
+  try {
+    const { token } = await props.params
+    const { searchParams } = new URL(request.url)
+    const actionParam = searchParams.get("action") as "approve" | "reject" | null
+
+    const payload = verifyApprovalToken(token)
+    if (!payload) {
+      return new Response(
+        `<!DOCTYPE html><html><body style="font-family:sans-serif;padding:40px;text-align:center;">
+          <h2 style="color:#ef4444;">Invalid or Expired Approval Link</h2>
+          <p>This verification link is invalid, corrupted, or has expired.</p>
+        </body></html>`,
+        { status: 400, headers: { "Content-Type": "text/html" } }
+      )
+    }
+
+    if (actionParam && actionParam !== payload.action) return new Response("Invalid action", { status: 400 })
+    const action = payload.action
+
+\end{lstlisting}
+\section{Collaboration identity}
+\src{supabase/migrations/202612050009_form_collaboration.sql}
+
+The database derives the actor from auth.uid and reads the target form and membership. This operator-level boundary is necessary because the RPC runs as its definer.
+\begin{lstlisting}[language=SQL,numbers=left,numberstyle=\tiny,firstnumber=24]
+declare
+ actor uuid := auth.uid();
+ target uuid := (args->>'formId')::uuid;
+ owner_id uuid;
+ member_role text;
+ next_role text := args->>'role';
+ address text := lower(trim(args->>'email'));
+ token text;
+ invite public.form_invitations;
+ changed integer;
+begin
+ if actor is null then raise exception 'Authentication required' using errcode='42501'; end if;
+ if action='list' then
+  return coalesce((select jsonb_agg(jsonb_build_object('id',f.id,'title',f.title,'role',m.role) order by f.title)
+   from public.form_memberships m join public.forms f on f.id=m.form_id where m.user_id=actor),'[]');
+ end if;
+ if action='accept' then
+  if coalesce(args->>'code','') !~ '^[a-f0-9]{64}$' then raise exception 'Invitation unavailable' using errcode='42501'; end if;
+\end{lstlisting}
+\section{AI model selection}
+\src{lib/ai.ts}
+
+The optional environment value joins a repository-defined model candidate list. The call path tracks provider failures and can move through candidates when appropriate.
+\begin{lstlisting}[language=TypeScript,numbers=left,numberstyle=\tiny,firstnumber=53]
+      process.env.GEMINI_MODEL,
+      "gemini-3.8-flash",
+      "gemini-3.6-flash",
+      "gemini-2.5-flash",
+      "gemini-2.5-flash-lite",
+    ].filter(Boolean) as string[]
+  )
+)
+
+export async function callGemini(contents: string, config?: GenerateContentConfig) {
+  let lastErr: unknown = null
+  for (const model of MODELS_TO_TRY) {
+    try {
+      const res = await getAiClient().models.generateContent({
+        model,
+        contents,
+        config,
+      })
+      if (res && res.text) {
+        return res
+\end{lstlisting}
+\section{Browser response handling}
+\src{components/form-builder/PublicFormFill.tsx}
+
+The public form sends answers through its App Router endpoint and receives a structured response. This connects client state to database idempotency and the confirmation view.
+\begin{lstlisting}[language=TypeScript,numbers=left,numberstyle=\tiny,firstnumber=802]
+    const payload: { answers: Answers; respondent_email?: string; idempotency_key?: string } = { answers: visibleAnswers }
+    if (verificationMode === "login" && userEmail) {
+      payload.respondent_email = userEmail
+    } else if (verificationMode === "otp" && otpVerifiedEmail) {
+      payload.respondent_email = otpVerifiedEmail
+    } else if (form.settings?.collect_email && respondentEmail) {
+      payload.respondent_email = respondentEmail.trim()
+    }
+
+    const serializedPayload = JSON.stringify(payload)
+    if (submissionAttempt.current?.payload !== serializedPayload) {
+      submissionAttempt.current = { key: crypto.randomUUID(), payload: serializedPayload }
+    }
+    payload.idempotency_key = submissionAttempt.current.key
+    setSubmitError(null)
+\end{lstlisting}
+\section{Package verification configuration}
+\src{package.json}
+
+The commands distinguish lint, type checking, unit, local database, and browser verification. They describe runnable entry points rather than measured test results.
+\begin{lstlisting}[language=TypeScript,numbers=left,numberstyle=\tiny,firstnumber=6]
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit --incremental false",
+    "test:unit": "node scripts/run-unit-tests.mjs",
+    "test:db": "node scripts/test-supabase-integration.mjs",
+    "test:e2e:real": "node scripts/test-real-app.mjs",
+    "test:e2e:fixture": "node scripts/test-isolated-audit.mjs coverage/formsetu-audit/regression-final",
+    "test:startup": "node scripts/verify-production-start.mjs",
+    "verify": "node scripts/verify-local.mjs",
+    "check:services": "node scripts/check-connected-services.mjs",
+    "test:live:ai": "node scripts/test-live-ai.mjs",
+    "test:live:delivery": "node scripts/test-live-delivery.mjs"
+\end{lstlisting}
+\section{Production response policy}
+\src{supabase/migrations/202612050008_production_security.sql}
+
+Restrictive policies constrain direct browser roles. The application routes submissions through a checked server path, while owners have scoped response reads.
+\begin{lstlisting}[language=SQL,numbers=left,numberstyle=\tiny,firstnumber=45]
+create policy formsetu_responses_boundary on public.responses as restrictive for select to anon,authenticated
+  using(exists(select 1 from public.forms f where f.id=form_id and f.user_id=auth.uid()));
+create policy formsetu_responses_no_insert on public.responses as restrictive for insert to anon,authenticated with check(false);
+create policy formsetu_responses_no_update on public.responses as restrictive for update to anon,authenticated using(false) with check(false);
+create policy formsetu_responses_no_delete on public.responses as restrictive for delete to anon,authenticated using(false);
+create policy formsetu_files_service_only on public.file_uploads as restrictive for all to anon,authenticated using(false) with check(false);
+create policy formsetu_otp_service_only on public.email_otp_verifications as restrictive for all to anon,authenticated using(false) with check(false);
+
+create index if not exists formsetu_forms_user_idx on public.forms(user_id);
+create index if not exists formsetu_questions_form_idx on public.questions(form_id);
+create index if not exists formsetu_responses_form_idx on public.responses(form_id);
+create index if not exists formsetu_responses_email_idx on public.responses(respondent_email);
+\end{lstlisting}
+
+\chapter{End-to-End System Working}
+\section{Owner to respondent and back}
+\flowfigure{Form submission flowchart}{Owner saves and publishes}{Respondent opens shared slug}{Public UI gathers answers}{Server validates and saves}{Owner sees response and export}
+A new or signed-in owner opens the dashboard and creates a draft. The builder persists a valid snapshot and publishes it under a slug. A respondent loads the rendered form and submits valid answers. A response ID is returned after PostgreSQL commits. An attachment that was uploaded before submission becomes associated with the response in the SQL transaction. The owner can revisit the responses view, access authorized files and export CSV.
+\section{Use cases and collaboration sequence}
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[node distance=5mm]
+\node[step](owner){Owner};
+\node[step,below=of owner](visitor){Respondent};
+\node[step,below=of visitor](editor){Collaborator};
+\node[step,right=12mm of owner](build){Build and publish};
+\node[step,right=12mm of visitor](submit){Fill and submit};
+\node[step,right=12mm of editor](share){Read or edit draft};
+\node[step,right=8mm of build](results){Review and export};
+\node[draw=ink,dashed,fit=(build)(submit)(share)(results),inner sep=4mm]{};
+\draw[flow](owner)--(build);\draw[flow](build)--(results);
+\draw[flow](visitor)--(submit);\draw[flow](editor)--(share);
+\end{tikzpicture}
+\caption{UML-style use case diagram with actors outside the application boundary.}
+\end{figure}
+\flowfigure{Collaboration workflow}{Owner chooses form and role}{SQL creates hashed invitation}{Invitee accepts with matching email}{Role gates shared draft action}{Owner can change or remove role}
+\section{Submission sequence}
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}[font=\small]
+\node[step](browser) at (0,0){Respondent};
+\node[step](api) at (4.55,0){Next.js API};
+\node[step](db) at (9.1,0){PostgreSQL};
+\foreach \actor in {browser,api,db}{\draw[dashed,ink!55](\actor.south)--++(0,-4.8);}
+\draw[flow](0,-1.1)--node[above,font=\scriptsize]{Answers and request key}(4.55,-1.1);
+\draw[flow](4.55,-1.9)--node[above,font=\scriptsize]{Validated submission RPC}(9.1,-1.9);
+\draw[flow](9.1,-2.5)--++(1.45,0)--++(0,-.45)--node[below,font=\scriptsize]{Lock and write}++(-1.45,0);
+\draw[flow,dashed](9.1,-3.7)--node[above,font=\scriptsize]{Committed response or error}(4.55,-3.7);
+\draw[flow,dashed](4.55,-4.5)--node[above,font=\scriptsize]{Status and response ID}(0,-4.5);
+\end{tikzpicture}
+\caption{Sequence of a public submission. External delivery is outside the transaction.}
+\end{figure}
+\section{Reading a failure trace}
+Start with the browser request and its status. If it never reaches the route, check the browser and authentication redirects. If it reaches the route, locate the validation, ownership check and database call. If SQL committed, test downstream side effects separately. A client retry should reuse its existing request key where the route supports it.
+\chapter{API Documentation}
+The following inventory covers exported Next.js handlers. It excludes provider-native Supabase endpoints. Request and response notes show the primary purpose rather than a public compatibility promise for internal UI routes.
+\begin{longtable}{L{.32\linewidth}L{.30\linewidth}L{.29\linewidth}}
+\caption{HTTP route and method inventory}\\\toprule Route and methods & Request and caller & Outcome\\\midrule\endfirsthead
+\toprule Route and methods & Request and caller & Outcome\\\midrule\endhead
+\src{/api/ai/audit} POST & Owner session, form audit input. & Returns audit feedback or a validation/provider error.\\
+\src{/api/ai/generate-form} POST & Session and JSON prompt. & Returns a generated owner draft through atomic creation.\\
+\src{/api/ai/suggest-fields} POST & Session, current field context. & Returns suggested fields; authorization precedes AI.\\
+\src{/api/approvals/[token]} GET, POST & Signed token in path; POST uses decision action. & GET presents confirmation; POST validates and attempts a decision.\\
+\src{/api/files/signed-url} POST, GET & Owner session and path, in GET query or POST JSON. & Returns signed attachment URL or denies ownership.\\
+\src{/api/forms/[id]} PATCH, DELETE & Owner session and form ID; PATCH changed fields. & Updates approved fields or deletes the selected owned form.\\
+\src{/api/forms/[id]/ai-summary} GET & Owner session and form ID. & Returns an AI summary of scoped responses.\\
+\src{/api/forms/[id]/analytics} GET & Owner session and form ID. & Returns scoped counters/response analytics or denies access.\\
+\src{/api/forms/[id]/analytics/event} POST & Form ID plus supported event and optional question. & Records a valid event through the service RPC.\\
+\src{/api/forms/[id]/duplicate} POST & Owner session and existing form ID. & Creates new draft from owned content.\\
+\src{/api/forms/[id]/send-otp} POST & Form identifier and email. & Rate-limits and attempts delivery; requires configured mail.\\
+\src{/api/forms/[id]/slots} GET & Form slug or ID, date and optional questionId. & Returns bookedSlots, or an availability error.\\
+\src{/api/forms/[id]/snapshot} POST & Owner session, title/settings/questions and publish. & Applies atomic snapshot; invalid shape or conflicting publication fails.\\
+\src{/api/forms/[id]/submit} POST & Public form ID/slug, answers, optional email and idempotency key. & Returns response ID after gates and atomic save; rejects invalid or unavailable requests.\\
+\src{/api/forms/[id]/verify-otp} POST & Form, email and code; browser cookie context. & Creates browser-bound proof on valid verification.\\
+\src{/api/forms/[id]/verify-password} POST & Form ID and submitted password. & Issues access proof on valid password.\\
+\src{/api/forms/create} POST & Session; no user ID in body needed. & Returns the new draft, or 401 without session.\\
+\src{/api/forms/template} POST & Session and validated template form input. & Returns created form; database creates questions atomically.\\
+\src{/api/portal/submissions} GET & Verified identity; optional email query limited to caller. & Returns scoped submission views; logged out receives 401.\\
+\src{/api/questions/[id]} DELETE, PATCH & Owner session and question ID; PATCH updated fields. & Updates or deletes authorized question.\\
+\src{/api/questions/create} POST & Owner session and form\_id with supported question fields. & Returns created question or denies the owner mismatch.\\
+\src{/api/questions/reorder} POST & Owner session and full ordered question ID set. & Persists positions, rejecting foreign or incomplete sets.\\
+\src{/api/user/delete} POST & Authenticated actor and confirmation body. & Attempts authorized identity deletion; does not trust a body user ID.\\
+\src{/api/v1/forms} GET, POST & API key; POST form creation body. & Lists owned forms or creates a scoped form.\\
+\src{/api/v1/forms/[id]/submissions} GET, POST & API key and form ID; POST uses answers. & Lists or inserts responses within authorized scope.\\
+\src{/api/workspace/invite} POST & Session. Legacy endpoint. & Returns 410 to authenticated callers and points to form collaboration.\\
+\src{/auth/callback} GET & Code and optional next query; provider callback. & Exchanges the code, sets a session and redirects.\\
+\bottomrule
+\end{longtable}
+
+\section{Example submission body}
+The field key is the question ID. The following synthetic payload illustrates the shape; a real request needs a valid form and its actual question keys.
+\begin{lstlisting}
+{
+  "answers": {
+    "00000000-0000-4000-8000-000000000001": "Synthetic answer"
+  },
+  "idempotency_key": "demo-submission-key-001"
+}
+\end{lstlisting}
+\section{Identity and replay conventions}
+Use the browser session for owner-facing routes. Developer clients may send the bearer or API key header. A public response can require password, login or OTP proof depending on the form. Reusing a submission key is only valid for the intended request. A key conflict and a booking conflict can both surface as 409, so callers should read the operation-specific message.
+\chapter{Testing and Results}
+\section{Evidence and scope}
+The release used a staged Vercel production build, a reviewed database migration sequence, a smoke script, and browser tests with disposable identities. The test rows were removed. These are release observations, not a guarantee of continuous availability or current external provider status.
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[ybar,width=.78\linewidth,height=55mm,bar width=17pt,ymin=0,ymax=16,
+ ylabel={Checks},symbolic x coords={Pass,Fail},xtick=data,nodes near coords,
+ nodes near coords style={font=\small},enlarge x limits=.55]
+\addplot[fill=teal!55,draw=teal!75!black] coordinates {(Pass,14) (Fail,0)};
+\end{axis}
+\end{tikzpicture}
+\caption{Observed results in the saved final live smoke data.}
+\end{figure}
+\begin{longtable}{L{.75\linewidth}L{.15\linewidth}}
+\caption{Observed live smoke results}\\\toprule Check & Result\\\midrule\endfirsthead
+\toprule Check & Result\\\midrule\endhead
+GET / & PASS\\
+GET /login & PASS\\
+GET /signup & PASS\\
+GET /forgot-password & PASS\\
+GET /reset-password & PASS\\
+GET /portal & PASS\\
+GET /dashboard & PASS\\
+GET /manifest.json & PASS\\
+GET /sw.js & PASS\\
+GET /api/portal/submissions & PASS\\
+GET /api/v1/forms & PASS\\
+Candidate CSP policy & PASS\\
+Chromium 1366px /login & PASS\\
+Chromium 1366px /portal & PASS\\
+\bottomrule
+\end{longtable}
+\begin{figure}[htbp]\centering
+\begin{tikzpicture}
+\begin{axis}[ybar,width=.82\linewidth,height=51mm,bar width=13pt,ymin=0,ymax=16,ylabel={Passing checks},
+ symbolic x coords={Before,After},xtick=data,nodes near coords,
+ nodes near coords style={font=\small},enlarge x limits=.5]
+\addplot[fill=accent!50,draw=accent] coordinates {(Before,11) (After,14)};
+\end{axis}
+\end{tikzpicture}
+\caption{Passing checks out of 14 before and after promotion.}
+\end{figure}
+\section{Authenticated and integration results}
+The live acceptance run verified owner login and dashboard, form creation, edit and publish through the snapshot API, public form rendering at a mobile viewport, private upload and byte-for-byte download, submission with an atomic attachment link, analytics and CSV, cross-account denial, and collaboration with editor, viewer and removal operations. Cleanup succeeded. Supabase counts matched the pre-cutover baseline after cleanup. Counts alone cannot prove that individual data values were unchanged.
+\section{Local verification map}
+\begin{description}[style=nextline]
+\item[Static checks] ESLint checks source rules. TypeScript checks types. A production build discovers framework compilation and server rendering problems.
+\item[Unit tests] The Node runner includes authentication, form rules, webhooks, CSV, certificate access, booking availability and approval race fixtures. The recorded booking-fix run passed 50 tests.
+\item[Database rehearsal] A disposable production-contract replica tested the compatibility bridge before and after the final schema, concurrent booking, attachment linkage, rollback, and maintenance-guard removal.
+\item[Browser tests] Playwright checks visible behavior and browser network integration. Synthetic Supabase accounts are isolated to the configured local stack for the full suite. The narrower release test used approved disposable live accounts.
+\item[External services] A synthetic webhook echo and an email simulation are limited provider fixtures. They do not prove delivery to a user-owned receiver or inbox. Physical dictation requires actual speech and microphone permission.
+\end{description}
+\chapter{Local Setup and Deployment}
+\section{Start with a development environment}
+Use Node.js 24, npm, and a FormSetu-schema development Supabase project. The local isolated stack instructions live at \src{reports/testing/ISOLATED_DATABASE_SETUP.md}. On a disposable local database, follow the intended seed order and the current 11-file manifest. Keep the deliberately permissive legacy contract inside its guarded scratch runner.
+\begin{lstlisting}[caption={Install and verify the project}]
+git clone https://github.com/vaibhav-buildz/formsetu.git
+cd formsetu
+npm ci
+npm run dev
+npm run lint
+npm run typecheck
+npm run test:unit
+npm run build
+\end{lstlisting}
+Create a private local environment file. The required connection inputs are \src{NEXT_PUBLIC_SUPABASE_URL}, \src{NEXT_PUBLIC_SUPABASE_ANON_KEY}, and \src{SUPABASE_SERVICE_ROLE_KEY}. Use \src{NEXT_PUBLIC_APP_URL} to set the origin and \src{APPROVAL_SIGNING_SECRET} for a dedicated signing secret. Optional AI and mail variables are described in \src{README.md}. Use a test project for database and browser verification.
+\section{Production cutover}
+The release staged its build without moving the public domain. An additive database bridge kept the legacy path usable before stricter policies were applied. The project used a temporary Vercel deny rule and a temporary database role guard, applied the seven remaining files, verified the result, merged the PR, promoted the build and removed only maintenance controls. The final RLS and bucket restrictions remain. The first four migrations were already recorded.
+\flowfigure{Deployment architecture}{GitHub repository and CI}{Staged Vercel candidate}{Guarded Supabase migration}{Promote verified deployment}{Open traffic and smoke test}
+\section{Release identity}
+PR \#1 preserved the 82 head commits with merge commit \src{13b4968}; the promoted build was staged from \src{5152367}. Git ancestry proves included history; the matching tree explains why the SHA displayed by Vercel can differ from the merge SHA. The live URL used in the release is \url{https://formsetu-tau.vercel.app/}.
+\chapter{Limitations and Future Scope}
+\begin{description}[style=nextline]
+\item[Provider acceptance] Google and GitHub sign-in, password-reset delivery, a real Resend mailbox, a receiver controlled by the user, and real microphone dictation remain outside the verified production release. The code paths and synthetic evidence can be discussed without promising these services work on a particular account.
+\item[External delivery] Database success and external notification success are separate. Post-commit side effects can need their own durable retry design if the product grows.
+\item[Database and Storage consistency] The response and attachment metadata commit atomically. Uploading bytes is a separate request, so rejected responses may leave unlinked objects. Cleanup design must avoid deleting files still linked to genuine responses.
+\item[Scalability] A form lock serializes sensitive operations for that form. This is a straightforward correctness choice for a college project. Larger booking workloads could evaluate a normalized booking table and unique constraints through a measured schema change.
+\item[Recovery and deployment] Full hosted recovery and isolated hosted preview were deferred. A deployment rollback cannot reverse database migrations. A future operator can improve recovery only by verifying it with an authorized safe environment.
+\item[Future experiments] Candidate work could include broader accessibility testing, provider acceptance and higher-volume analytics. These are future investigations, not claimed features.
+\end{description}
+\chapter{Viva and Technical Interview Questions}
+\section{Thirty-second introduction}
+FormSetu is an AI-assisted form builder. A creator can build and publish a questionnaire, share a public link, and review submissions, analytics and exports. Next.js handles the interface and APIs, and Supabase provides identity, database records and private file storage. The production release passed a live form-to-response workflow and all 14 smoke checks.
+\section{One-minute explanation}
+Start with the problem of joining form design to reliable data collection. Explain how a creator edits questions, selects a display mode and publishes a slug. The respondent gets a filtered form view, then the API validates answers and access. An atomic PostgreSQL routine writes the response and handles idempotency; triggers enforce booking and attachment integrity. Owners review results, export CSV or invite limited collaborators. Mention Gemini for structured draft generation and qualify provider-dependent features.
+\section{Three-minute technical explanation}
+Spend the first minute on users and the key pages. Spend the second minute on the request path: browser, Next.js handler, session or public proof, then SQL. Explain two competing bookings using a parent form lock, and show why the attachment metadata write belongs inside the response transaction. Spend the final minute on RLS, signed downloads, manifest-driven migrations, staging and the live test evidence. Close by identifying the still-unverified provider flows.
+\section{Five-minute demonstration}
+\begin{enumerate}
+\item Minute 1. Open the live app with an authorized demo account. Show the dashboard and create a synthetic draft.
+\item Minute 2. Add a short text field and an optional upload. Save, preview and publish. Copy the share link.
+\item Minute 3. Open the link in an isolated browser session, submit a synthetic answer, and show the confirmation.
+\item Minute 4. Return to the owner dashboard, open responses and analytics, and export a CSV. With an authorized demo file, show the private download.
+\item Minute 5. Explain role boundaries and the database transaction. Show the saved test result count and the deployment merge. Use local synthetic examples if a provider flow is unavailable.
+\end{enumerate}
+\section{Interview questions and answers}
+\begin{enumerate}
+\item \textbf{What problem does FormSetu solve?} It connects form design, public distribution, answer collection and owner review in one application.
+\item \textbf{What is the owner journey?} Sign in, create a draft, edit and publish it, then inspect responses and exports.
+\item \textbf{What is the respondent journey?} Open a slug, satisfy any gate, fill visible fields and submit.
+\item \textbf{What is a slug?} A URL-facing short identifier that looks up a published form.
+\item \textbf{Why can a draft exist without publication?} The creator must be able to edit safely before making the form visible.
+\item \textbf{Why use route groups?} They organize App Router layouts without changing actual path segments.
+\item \textbf{What belongs in a client component?} Interactive browser state such as drag-and-drop, input changes and speech controls.
+\item \textbf{What belongs on the server?} Secret-bearing operations, private state reads and trusted validation.
+\item \textbf{What does React Hook Form do?} It tracks field values and form state and connects validation to controls.
+\item \textbf{Why do both browser and server validate?} The browser gives feedback; the server independently enforces requirements.
+\item \textbf{What does a section break represent?} A navigation or presentation boundary rather than a normal collected value.
+\item \textbf{How do conditions affect required fields?} Effective visibility determines whether a required field applies to the current branch.
+\item \textbf{How are drag positions saved?} The reorder API sends ordered IDs to a routine that verifies and persists positions.
+\item \textbf{Why insist on a complete reorder set?} It avoids repeated, foreign or missing question IDs from corrupting the sequence.
+\item \textbf{What is a snapshot?} The form settings and questions saved as one transaction, with history added on publish.
+\item \textbf{What remains in JSON?} Flexible form settings, question properties, answers and various response metadata values.
+\item \textbf{Why keep stable references relational?} Foreign keys and relational keys enforce relationships across records.
+\item \textbf{What does an attachment row contain?} A response and question relationship, object path and file descriptors.
+\item \textbf{Where are file bytes stored?} In Supabase Storage, with references associated with PostgreSQL rows.
+\item \textbf{What is a signed URL?} A temporary authorization-bearing link for a particular object.
+\item \textbf{Why is a public bucket unsuitable for response files?} An unrestricted object address would bypass the intended owner download check.
+\item \textbf{What is RLS?} PostgreSQL policy enforcement that limits rows accessible to a database role.
+\item \textbf{How do database grants differ from RLS?} Grants authorize operations on a relation; RLS further restricts rows.
+\item \textbf{Why apply restrictive policies?} They can maintain a required ownership boundary even alongside permissive policies.
+\item \textbf{What is the service role?} A powerful server-only Supabase credential used for explicitly authorized privileged operations.
+\item \textbf{How is the public form read?} The server loads the published row and sends the browser an allowlisted projection.
+\item \textbf{Which values should stay private?} Service credentials, internal settings such as secrets, and private respondent data.
+\item \textbf{What does the Auth callback exchange?} A provider-returned code for a session through Supabase Auth.
+\item \textbf{Why validate the post-login redirect?} A hostile destination could redirect a signed-in user outside the intended app.
+\item \textbf{Why return uniform password-reset wording?} Different messages could disclose whether an account exists.
+\item \textbf{How is a login-gated email trusted?} It derives from the authenticated user's session.
+\item \textbf{How does the OTP proof relate to the browser?} Successful verification yields a signed proof that the submission route can check with the matching form and verification context.
+\item \textbf{Why rate-limit OTP?} It controls repeated guesses, delivery abuse and provider consumption.
+\item \textbf{What is idempotency?} Repeating a matching request with its existing key can return the same response instead of inserting another row.
+\item \textbf{Can a key be used for arbitrary new answers?} A reused key with a conflicting hashed request is rejected.
+\item \textbf{What holds a response transaction together?} PostgreSQL jointly commits or rejects the insert, trigger writes and idempotency record.
+\item \textbf{Why is availability shown in the UI insufficient?} Another request can commit after the UI reads available slots.
+\item \textbf{How does the database prevent a booking race?} It serializes the comparison using the parent form lock and rejects an existing slot.
+\item \textbf{Why can the lock reduce concurrency?} Independent requests for the same form wait for one another.
+\item \textbf{What happens when attachment metadata creation fails?} SQL rolls back the response transaction. The earlier file upload has its own lifecycle.
+\item \textbf{When is the certificate linked?} After upload to its expected response path and a successful metadata RPC.
+\item \textbf{Why should optional side effects run after commit?} External calls cannot share PostgreSQL atomicity and should not precede the accepted response state.
+\item \textbf{What does the portal use for identity?} The verified current authenticated email constrains the response query.
+\item \textbf{What is CSV formula injection?} Spreadsheet software can interpret attacker-controlled cell text as a formula.
+\item \textbf{What is analytics event serialization for?} It protects read-modify-write JSON counters from overlapping updates.
+\item \textbf{What goes to Gemini for generation?} A prompt and structured guidance from the AI module; output is validated as a form.
+\item \textbf{Does AI write SQL?} The application validates generated form data and calls a reviewed database routine.
+\item \textbf{What happens if model access fails?} Model selection and error handling follow the implemented fallback rules; the build does not imply provider availability.
+\item \textbf{Why check ownership before AI summary?} Only authorized callers should cause private response data to be processed.
+\item \textbf{How does a developer request authenticate?} It can carry the API key in the custom header or bearer header.
+\item \textbf{How is an API key scoped?} The backend resolves its associated owner and checks the specified form before privileged actions.
+\item \textbf{How are invite codes stored?} Only the digest is retained in the invitation table, with form, recipient, role and expiry.
+\item \textbf{Why bind an invite to email?} Possession of a code alone should not allow an arbitrary different account to accept it.
+\item \textbf{Can a viewer save a draft?} The application and collaboration RPC deny editor-only mutations to viewers.
+\item \textbf{Why must an RPC verify its actor?} A definer routine can perform operations its caller could not execute directly.
+\item \textbf{How does a webhook defend its destination boundary?} It validates HTTPS and DNS addresses, pins the connection and refuses redirects.
+\item \textbf{How can a receiver verify a signature?} It calculates the expected signature over the raw payload with the shared secret and compares it to the received value.
+\item \textbf{What if two approvers submit together?} A state-conditional update ensures the stale request cannot overwrite the winner.
+\item \textbf{What does a migration checksum establish?} It checks the file content against a recorded digest; it does not prove the migration ran.
+\item \textbf{How did the release verify application of migrations?} It checked the live history table and inspected the resulting tables, roles and RPCs.
+\item \textbf{Why stage Vercel with no domain assignment?} The candidate can build and become ready before serving the production domain.
+\item \textbf{What is the difference between a merge commit and deployed build SHA?} A merge records history; the staged artifact may originate from a parent with the same tree.
+\item \textbf{What do the 14 smoke checks prove?} The recorded routes, status codes, headers and selected browser startup/layout checks worked at release.
+\item \textbf{Do smoke checks prove all integrations?} No. Real OAuth, mailbox and microphone acceptance require separate evidence.
+\item \textbf{Why remove only temporary guards after promotion?} Reopening normal traffic should preserve final policies and avoid restoring obsolete access.
+\item \textbf{What is the main recovery limitation?} Rolling back a deployed application does not reverse its production database migrations.
+\item \textbf{What would be a good next engineering experiment?} Measure a specific bottleneck or verify a provider integration with authorized synthetic data and clear success criteria.
+\end{enumerate}
+\chapter{Technical Glossary and References}
+\begin{description}[style=nextline]
+\item[Actor] The authenticated account whose authority is checked for a request.
+\item[Allowlist] An explicit set of permitted fields, operations or destinations.
+\item[Atomic operation] Work that succeeds or rolls back as a single transaction.
+\item[Callback] A route reached after an external or provider-controlled operation.
+\item[Compare-and-swap] Write only if the current value still matches an expected state.
+\item[Content Security Policy] Browser response policy that constrains permitted resource behavior.
+\item[Foreign key] Constraint requiring a relationship to a referenced record.
+\item[HMAC] Message authentication code based on a cryptographic hash and secret key.
+\item[Idempotency] Handling a repeated logical operation without creating a second effect within the supported boundary.
+\item[JSONB] PostgreSQL's binary JSON representation.
+\item[Migration] A versioned change to schema, policies or database functions.
+\item[PostgREST] REST interface through which Supabase exposes tables and RPC operations according to permissions.
+\item[Projection] Selected representation of data shaped for a caller.
+\item[Row lock] A transaction-level mechanism that coordinates competing row operations.
+\item[Row-level security] PostgreSQL policies controlling which rows an eligible role can read or modify.
+\item[RPC] Invocation of a server or database routine by a client.
+\item[SSR] Server-side rendering.
+\item[Trigger] Database procedure called automatically on a specified table event.
+\item[Webhook] An outbound HTTP request notifying an external server of an event.
+\end{description}
+\section{Repository and vendor references}
+\begin{itemize}
+\item FormSetu repository and merge history. \url{https://github.com/vaibhav-buildz/formsetu}
+\item Release PR. \url{https://github.com/vaibhav-buildz/formsetu/pull/1}
+\item Source evidence. \src{supabase/release-manifest.json}, \src{scripts/test-live-readonly.mjs}, \src{scripts/test-real-app.mjs}, \src{scripts/test-production-security-migration.mjs}.
+\item Next.js. \url{https://nextjs.org/docs}
+\item Supabase. \url{https://supabase.com/docs}
+\item PostgreSQL. \url{https://www.postgresql.org/docs/}
+\item Google Gemini API. \url{https://ai.google.dev/gemini-api/docs}
+\item Resend. \url{https://resend.com/docs}
+\item Vercel. \url{https://vercel.com/docs}
+\item Playwright. \url{https://playwright.dev/docs/intro}
+\end{itemize}
+\end{document}
